@@ -233,6 +233,7 @@ erDiagram
 | `private.graph_delta_state` | Jeton delta Graph par bibliothèque (synchronisation incrémentale) |
 | `private.graph_subscriptions` | Abonnements de notification Graph, hachage du `clientState`, expiration |
 | `private.webhook_events` | Idempotence (`unique(provider, external_event_id)`) et preuve de vérification de signature |
+| `private.client_upload_chunks` | Quarantaine courte d'un fichier déposé par un client (morceaux de 3 Mo), effacée dès sa transmission à Clio, son refus ou son expiration (ADR 0046) |
 | `private.rate_limit_buckets` | Compteurs anti-force brute (connexion, téléversement, invitations) |
 | `audit.events` | Journal **append-only** : UPDATE, DELETE et TRUNCATE sont bloqués par trigger, même pour le propriétaire (T30) |
 
@@ -279,6 +280,11 @@ Abréviations : **C** = client (accès actif + MFA), **S** = staff de l'équipe 
 **RPC exposées :** `list_audit_events(limit, before, matter_id)` (firm_admin) et `client_dashboard_counts()`, qui alimente les 4 cartes du tableau de bord (security invoker, donc filtrée par RLS).
 
 ## 6. Stockage des fichiers (Phase 3) — SharePoint, voir `sharepoint-integration.md`
+
+> **2026-11-30 (ADR 0046, temporaire)** : les dépôts des clients vont dans **Clio Documents**, sans antivirus pour l'instant.
+> - `public.client_uploads` : un dépôt par ligne. Lecture : le déposant (accès actif) et l'équipe du dossier. Colonnes lisibles : tout sauf `clio_document_id`, `sha256`, `attempts` et `next_attempt_at`. Aucune écriture directe.
+> - Fonctions : `client_upload_create`, `client_upload_put_chunk` et `client_upload_confirm` pour le client (`read_write` et MFA, 20 par heure) ; `client_upload_claim`, `client_upload_result` et `client_upload_expire` pour `service_role`.
+> - Le fichier transite par `private.client_upload_chunks`, puis il est effacé. Le bucket ci-dessous n'est pas utilisé.
 
 Le dépôt officiel est **SharePoint** (ADR 0004). Supabase ne garde que des références. Le bucket ci-dessous ne sert que si l'antivirus retenu est l'**option A**.
 

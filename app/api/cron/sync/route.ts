@@ -6,6 +6,7 @@ import { syncOutlookCalendars } from "@/server/services/calendar-connections";
 import { pullClioCourtDateChanges, pushPendingCourtDates } from "@/server/services/court-dates";
 import { importClioCourtDates } from "@/server/services/clio-agenda";
 import { pushPendingDeposits } from "@/server/services/clio-deposits";
+import { expireClientUploads, pushPendingClientUploads } from "@/server/services/client-uploads";
 import { syncLinkedMatters } from "@/server/services/sync";
 
 export const maxDuration = 300;
@@ -46,6 +47,12 @@ export async function GET(request: NextRequest) {
     console.error(JSON.stringify({ event: "contract_deposits_failed", code: "UNEXPECTED" }));
     return { done: 0, failed: -1 };
   });
+  // Dépôts des clients : reprise des envois à Clio en échec, préparations abandonnées (ADR 0046).
+  const clientUploads = await pushPendingClientUploads(5).catch(() => {
+    console.error(JSON.stringify({ event: "client_uploads_failed", code: "UNEXPECTED" }));
+    return { done: 0, rejected: 0, failed: -1, mock: false };
+  });
+  const expiredUploads = await expireClientUploads().catch(() => ({ expired: -1 }));
   // Agenda Clio des dossiers liés : dates de cour importées automatiquement (ADR 0038).
   const clioAgenda = await importClioCourtDates().catch(() => {
     console.error(JSON.stringify({ event: "clio_agenda_import_failed", code: "UNEXPECTED" }));
@@ -61,6 +68,8 @@ export async function GET(request: NextRequest) {
       clioChanges,
       calendars,
       deposits,
+      clientUploads,
+      expiredUploads,
       clioAgenda,
     },
     { headers: { "Cache-Control": "no-store" } },

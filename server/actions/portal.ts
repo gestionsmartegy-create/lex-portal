@@ -8,6 +8,12 @@ import { getUser, requireClientSession } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/db/server-client";
 import { hitRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
 import { recordAudit } from "@/server/services/audit";
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@/lib/file-signature";
+import {
+  confirmClientUpload,
+  prepareClientUpload,
+  type UploadErrorCode,
+} from "@/server/services/client-uploads";
 import { messageBodySchema, sendMessage, startConversation } from "@/server/services/messaging";
 import {
   markAllNotificationsRead,
@@ -81,6 +87,55 @@ export async function markAllNotificationsReadAction(formData: FormData): Promis
   await requireClientSession(locale);
   await markAllNotificationsRead();
   revalidatePath(`/${locale}/portal`, "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Dépôt de documents par le client (ADR 0046)
+// ---------------------------------------------------------------------------
+const prepareUploadSchema = z.object({
+  matterId: z.uuid(),
+  requestId: z.uuid().nullable(),
+  fileName: z.string().trim().min(1).max(255),
+  type: z.enum(UPLOAD_TYPES),
+  size: z.number().int().positive().max(MAX_UPLOAD_BYTES),
+  locale: localeSchema,
+});
+
+export type PrepareUploadState = { ok: true; id: string } | { ok: false; error: UploadErrorCode };
+
+/**
+ * Préparation : session client, accès read_write au dossier, limite de 20 dépôts par heure (base).
+ * Entrée non fiable (navigateur) : tout est revalidé ici.
+ */
+export async function prepareUploadAction(input: {
+  matterId: string;
+  requestId: string | null;
+  fileName: string;
+  type: string;
+  size: number;
+  locale: string;
+}): Promise<PrepareUploadState> {
+  const parsed = prepareUploadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "INVALID" };
+  await requireClientSession(parsed.data.locale);
+  const result = await prepareClientUpload(parsed.data);
+  return result.ok ? { ok: true, id: result.id } : { ok: false, error: result.code };
+}
+
+const confirmUploadSchema = z.object({ id: z.uuid(), locale: localeSchema });
+
+/** Fin de l'envoi : le fichier part vers Clio en arrière-plan. */
+export async function confirmUploadAction(input: {
+  id: string;
+  locale: string;
+}): Promise<{ ok: true } | { ok: false; error: UploadErrorCode }> {
+  const parsed = confirmUploadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "INVALID" };
+  await requireClientSession(parsed.data.locale);
+  const result = await confirmClientUpload(parsed.data.id);
+  if (!result.ok) return { ok: false, error: result.code };
+  revalidatePath(`/${parsed.data.locale}/portal/documents`);
+  return { ok: true };
 }
 
 const profileSchema = z.object({

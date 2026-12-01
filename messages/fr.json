@@ -342,7 +342,6 @@
       "none": "Aucun document dans ce dossier.",
       "requests": "Documents demandés",
       "requestDue": "À remettre avant le {date}",
-      "uploadSoon": "Le dépôt de documents dans le portail sera bientôt disponible. En attendant, transmettez-les à votre avocat.",
       "signatures": "En attente de votre signature",
       "signSoon": "La signature électronique sera bientôt disponible : votre avocat vous transmettra le document.",
       "status": {
@@ -353,7 +352,46 @@
         "rejected": "Refusé",
         "accepted": "Accepté"
       },
-      "downloadLabel": "Télécharger {name}"
+      "downloadLabel": "Télécharger {name}",
+      "upload": {
+        "open": "Déposer un document",
+        "forRequest": "Déposer",
+        "matter": "Dossier",
+        "chooseMatter": "Choisissez un dossier",
+        "file": "Fichier",
+        "hint": "PDF, JPG, PNG, HEIC ou Word (.docx), 25 Mo au plus.",
+        "submit": "Envoyer",
+        "cancel": "Annuler",
+        "progressLabel": "Progression de l'envoi",
+        "sending": "Envoi en cours… {percent} %",
+        "success": "Document envoyé. Il sera transmis à votre avocat.",
+        "none": "Vous n'avez encore envoyé aucun document.",
+        "readOnly": "Pour transmettre des documents dans ce dossier, communiquez avec votre avocat.",
+        "status": {
+          "awaiting_file": "Envoi en cours",
+          "pending": "En attente de transmission",
+          "done": "Transmis au cabinet",
+          "rejected": "Refusé",
+          "failed": "Non transmis"
+        },
+        "reason": {
+          "TYPE_NOT_ALLOWED": "Type de fichier non accepté.",
+          "WORD_MACROS": "Document Word contenant des macros : non accepté.",
+          "SIZE_MISMATCH": "Fichier incomplet : envoyez-le de nouveau.",
+          "INFECTED": "Fichier bloqué par l'analyse de sécurité.",
+          "failed": "Le document n'a pas pu être transmis. Envoyez-le de nouveau ou communiquez avec votre avocat."
+        },
+        "errors": {
+          "TYPE_NOT_ALLOWED": "Ce type de fichier n'est pas accepté : PDF, JPG, PNG, HEIC ou Word (.docx).",
+          "TOO_LARGE": "Le fichier dépasse 25 Mo.",
+          "NOT_FOUND": "Vous ne pouvez pas déposer de document dans ce dossier.",
+          "INVALID": "Ce fichier ne peut pas être envoyé.",
+          "RATE_LIMITED": "Vous avez envoyé beaucoup de documents dans la dernière heure. Réessayez plus tard.",
+          "INCOMPLETE": "L'envoi a été interrompu. Réessayez.",
+          "FAILED": "L'envoi a échoué. Réessayez."
+        },
+        "sentForRequest": "Document envoyé : en attente de transmission au cabinet."
+      }
     },
     "messages": {
       "title": "Messages",

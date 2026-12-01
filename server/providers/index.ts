@@ -12,6 +12,16 @@ import { MockOutlookCalendarGateway } from "./outlook/mock";
 import type { AiDraftingGateway } from "./ai/gateway";
 import { OpenAiDraftingGateway } from "./ai/client";
 import { MockAiDraftingGateway } from "./ai/mock";
+import type { MalwareScanner } from "./malware/gateway";
+import { NoMalwareScanner } from "./malware/none";
+
+/**
+ * Antivirus des dépôts clients (ADR 0046) : aucun fournisseur choisi pour l'instant. L'implémentation
+ * actuelle répond « non analysé » ; elle ne déclare jamais un fichier sain.
+ */
+export function getMalwareScanner(): MalwareScanner {
+  return new NoMalwareScanner();
+}
 
 /**
  * Choix des implémentations (AGENTS.md §8) : INTEGRATION_MODE_<FOURNISSEUR>=mock|live,

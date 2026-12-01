@@ -342,7 +342,6 @@
       "none": "No document in this folder.",
       "requests": "Requested documents",
       "requestDue": "Due {date}",
-      "uploadSoon": "Uploading documents to the portal will be available soon. In the meantime, send them to your lawyer.",
       "signatures": "Awaiting your signature",
       "signSoon": "Electronic signature will be available soon: your lawyer will send you the document.",
       "status": {
@@ -353,7 +352,46 @@
         "rejected": "Rejected",
         "accepted": "Accepted"
       },
-      "downloadLabel": "Download {name}"
+      "downloadLabel": "Download {name}",
+      "upload": {
+        "open": "Upload a document",
+        "forRequest": "Upload",
+        "matter": "Matter",
+        "chooseMatter": "Choose a matter",
+        "file": "File",
+        "hint": "PDF, JPG, PNG, HEIC or Word (.docx), up to 25 MB.",
+        "submit": "Send",
+        "cancel": "Cancel",
+        "progressLabel": "Upload progress",
+        "sending": "Uploading… {percent}%",
+        "success": "Document sent. It will be forwarded to your lawyer.",
+        "none": "You have not sent any documents yet.",
+        "readOnly": "To send documents for this matter, please contact your lawyer.",
+        "status": {
+          "awaiting_file": "Uploading",
+          "pending": "Waiting to be forwarded",
+          "done": "Forwarded to the firm",
+          "rejected": "Rejected",
+          "failed": "Not forwarded"
+        },
+        "reason": {
+          "TYPE_NOT_ALLOWED": "File type not accepted.",
+          "WORD_MACROS": "Word document containing macros: not accepted.",
+          "SIZE_MISMATCH": "Incomplete file: please send it again.",
+          "INFECTED": "File blocked by the security scan.",
+          "failed": "The document could not be forwarded. Send it again or contact your lawyer."
+        },
+        "errors": {
+          "TYPE_NOT_ALLOWED": "This file type is not accepted: PDF, JPG, PNG, HEIC or Word (.docx).",
+          "TOO_LARGE": "The file is larger than 25 MB.",
+          "NOT_FOUND": "You cannot upload documents to this matter.",
+          "INVALID": "This file cannot be sent.",
+          "RATE_LIMITED": "You have sent many documents in the last hour. Please try again later.",
+          "INCOMPLETE": "The upload was interrupted. Please try again.",
+          "FAILED": "The upload failed. Please try again."
+        },
+        "sentForRequest": "Document sent: waiting to be forwarded to the firm."
+      }
     },
     "messages": {
       "title": "Messages",
