@@ -748,6 +748,7 @@ classDiagram
 | Règle | Conséquence dans le code |
 |---|---|
 | Chaque intégration externe est une **interface** | `ClioManageGateway`, `DocumentStore`, `MalwareScanner`, `PaymentProvider`, `SignatureProvider`, `NotificationProvider`, `OAuthTokenStore`. Le choix de l'implémentation se fait dans `server/providers/index.ts`, selon des variables d'environnement. |
+| Antivirus des dépôts clients (ADR 0046) | `MalwareScanner` est en place (`server/providers/malware/`). Son implémentation actuelle, `NoMalwareScanner`, répond « not_scanned » : aucun fournisseur n'est encore choisi. Le traitement des dépôts (`server/services/client-uploads.ts`) l'appelle avant l'envoi à Clio. |
 | **Mock par défaut** | Tant qu'un fournisseur n'est pas confirmé (voir `open-questions.md`), seule l'implémentation `Mock*` est instanciée. Elle est signalée dans l'interface (badge « Données de démonstration »). |
 | **Vérification d'accès d'abord** | Tout service appelle `AccessControlService.assertMatterAccess()` **avant** d'appeler une passerelle. La RLS refait la vérification en base (défense en profondeur). |
 | **Serveur uniquement** | Les services et passerelles importent `server-only` et ne sont jamais importés par un composant client. |

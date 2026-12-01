@@ -108,6 +108,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_uploads": {
+                  Row: {
+                    "attempts": number,"clio_document_id": string | null,"created_at": string,"declared_type": string,"deposited_at": string | null,"file_name": string,"id": string,"last_error": string | null,"matter_id": string,"next_attempt_at": string,"request_id": string | null,"scan_status": string,"sha256": string | null,"size_bytes": number,"status": string,"updated_at": string,"uploaded_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"clio_document_id"?: string | null,"created_at"?: string,"declared_type": string,"deposited_at"?: string | null,"file_name": string,"id"?: string,"last_error"?: string | null,"matter_id": string,"next_attempt_at"?: string,"request_id"?: string | null,"scan_status"?: string,"sha256"?: string | null,"size_bytes": number,"status"?: string,"updated_at"?: string,"uploaded_by": string
+                  }
+                  Update: {
+                    "attempts"?: number,"clio_document_id"?: string | null,"created_at"?: string,"declared_type"?: string,"deposited_at"?: string | null,"file_name"?: string,"id"?: string,"last_error"?: string | null,"matter_id"?: string,"next_attempt_at"?: string,"request_id"?: string | null,"scan_status"?: string,"sha256"?: string | null,"size_bytes"?: number,"status"?: string,"updated_at"?: string,"uploaded_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_uploads_matter_id_fkey"
+      columns: ["matter_id"]
+isOneToOne: false
+      referencedRelation: "matters"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_uploads_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "document_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_uploads_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"contract_clause_history": {
                   Row: {
                     "body": string,"changed_at": string,"changed_by": string | null,"clause_id": string,"id": number,"title": string,"version": number
@@ -1376,6 +1408,26 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "active_matters": number,"outstanding_balance": number,"pending_documents": number,"unread_messages": number
             }[]
+                           },
+"client_upload_claim":
+{ Args: { "p_limit"?: number }; Returns: {
+              "clio_matter_id": string,"declared_type": string,"file_base64": string,"file_name": string,"id": string,"matter_id": string,"size_bytes": number
+            }[]
+                           },
+"client_upload_confirm":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"client_upload_create":
+{ Args: { "p_file_name": string,"p_matter": string,"p_request": string,"p_size": number,"p_type": string }; Returns: string
+                           },
+"client_upload_expire":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"client_upload_put_chunk":
+{ Args: { "p_base64": string,"p_id": string,"p_index": number }; Returns: undefined
+                           },
+"client_upload_result":
+{ Args: { "p_clio_id": string,"p_error": string,"p_id": string,"p_outcome": string,"p_sha256": string }; Returns: undefined
                            },
 "clio_agenda_mark":
 { Args: { "p_at": string,"p_matter": string }; Returns: undefined

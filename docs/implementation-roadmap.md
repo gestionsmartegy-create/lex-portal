@@ -80,7 +80,8 @@ Détail complet : `docs/sharepoint-integration.md`.
 - `GraphClient` (certificat, retry 429/503, Zod), puis `SharePointDocumentStore` : `ensureMatterFolder`, `upload` (session d'envoi pour les gros fichiers), `openContent` (flux, conversion PDF pour l'aperçu), `delta`, `subscribe` / `renew`.
 - Création automatique du dossier SharePoint au premier octroi d'accès (`private.matter_storage_folders`).
 - Synchronisation : requête delta déclenchée par les notifications Graph + passage de secours toutes les 15 min ; renouvellement planifié des abonnements.
-- Dépôt client : contrôles (type réel, taille, débit) → antivirus → `02 Déposé par le client`. Téléchargement et aperçu **en flux** par le serveur, jamais d'URL SharePoint côté client. Audit de chaque opération.
+- ✅ **Anticipé le 2026-11-30 (ADR 0046)** : dépôt client vers **Clio Documents** (contrôles du type réel, de la taille et du débit), **sans antivirus pour l'instant**. Reste à brancher l'antivirus.
+- Dépôt client (cible initiale) : contrôles (type réel, taille, débit) → antivirus → `02 Déposé par le client`. Téléchargement et aperçu **en flux** par le serveur, jamais d'URL SharePoint côté client. Audit de chaque opération.
 - Tests : document `Interne` jamais visible ; fichier déplacé hors de `01 Partagé` qui disparaît ; notification falsifiée (`clientState` invalide) rejetée ; abonnement expiré renouvelé.
 
 ## Phase 4 — Fonctions reportées

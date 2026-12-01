@@ -1,0 +1,45 @@
+# ADR 0046 — Dépôt de documents par le client vers Clio, sans antivirus pour l'instant
+
+- **Statut** : accepté, **temporaire** (2026-11-30, responsable du projet). À revoir avant le lancement officiel.
+- **Contexte** : le client lisait « le dépôt de documents sera bientôt disponible ». Le responsable veut que le cabinet voie le dépôt fonctionner **tout de suite**, avec Clio Documents comme destination (le dépôt dans Clio fonctionne déjà pour les contrats, ADR 0038 et 0045). `docs/security.md` exige un antivirus avant tout stockage définitif. Le choix du fournisseur est une question ouverte du cabinet (`docs/open-questions.md`) :
+  - AWS GuardDuty (Montréal) ;
+  - Scanii (Montréal) ;
+  - ClamAV sur le serveur Hostinger, situé à Boston et donc écarté, puisque les fichiers sortiraient du Canada.
+
+  Le dépôt client faisait partie de la Phase 3, qui n'est pas commencée.
+
+## Décision
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Destination | Le fichier est déposé dans le **dossier Clio** du client (`uploadDocument`, flux confirmé de l'ADR 0038). Le type de contenu accepté passe du seul PDF aux cinq types permis. |
+| 2 | Écart accepté | **Aucun antivirus** pour l'instant (`MalwareScanner` → `NoMalwareScanner`, qui répond « not_scanned » et ne déclare jamais un fichier sain). Le fichier arrive dans Clio nommé **« NON ANALYSÉ – <nom> »** : le nom est le seul champ de document confirmé (AGENTS.md §2.6). |
+| 3 | Protections | Types permis : PDF, JPG, PNG, HEIC, Word (.docx). **Type réel lu dans les premiers octets** dans le navigateur, puis de nouveau sur le serveur : `%PDF-` exigé en tout début de fichier, donc un exécutable renommé ou une page HTML est refusé. **Le nom envoyé à Clio prend l'extension du type réel** : l'extension choisie par le client n'est jamais gardée, et `facture.exe` devient `facture.pdf`. Les caractères de contrôle et de mise en forme Unicode, dont l'inversion d'affichage U+202E, sont retirés. Word **avec macros** refusé (`vbaProject.bin`, type « macroEnabled »). Taille maximale de 25 Mo. **20 dépôts par heure** par client, limite appliquée en base. Volume **en transit** plafonné à **50 Mo par client** et **300 Mo pour tout le portail** (migration `20261130120200_client_uploads_limits.sql`). Un morceau ne se réécrit pas. Nom nettoyé (sans séparateur de chemin ni caractère de contrôle). |
+| 4 | Droits | Client seulement, avec un accès **`read_write`** au dossier et la MFA (`client_access_level`). Une demande de document doit être la sienne, dans ce dossier. Le personnel ne dépose pas à la place du client. Même 404 pour « inexistant » et « interdit ». |
+| 5 | Transport | Le fichier est envoyé au **portail** en morceaux de 3 Mo, sous la limite d'environ 4,5 Mo d'une requête chez l'hébergeur, sans toucher à `next.config.ts`. Les morceaux sont gardés brièvement dans `private.client_upload_chunks` (jamais lisible par l'API) et effacés dès que le fichier est transmis, refusé, en échec définitif ou expiré (1 h). Le stockage Supabase n'est pas utilisé : il est désactivé en local et son réglage (`supabase/config.toml`) est réservé au responsable technique. La route `PUT /api/documents/uploads/[id]/[index]` exige une session client, la même origine (hôte public, y compris derrière un proxy) et un `Content-Length`. Le corps est lu en s'arrêtant à 3 Mo. Un dépôt jamais transmis est effacé et marqué « Non transmis » (`STALE`) au bout de 2 jours. |
+| 6 | Traitement | Confirmation → `after()` (comme l'ADR 0045) → `pushPendingClientUploads` : réservation `for update skip locked`, contrôles, envoi à Clio, empreinte sha256, résultat. Le planificateur reprend les échecs (délai croissant, 5 essais) et fait expirer les préparations abandonnées. `service_role` sert uniquement à ce traitement (synchronisation, usage permis par AGENTS.md §6). |
+| 7 | Simulateur | Tant que `INTEGRATION_MODE_CLIO_DOCUMENTS` n'est pas `live`, rien n'est réservé ni transmis : le dépôt reste « en attente de transmission », jamais faussement « transmis » (§2.7). |
+| 8 | Demande | Un dépôt transmis en réponse à une demande de document la marque **reçue** (`fulfilled`). |
+| 9 | Journal | `document.uploaded`, `document.upload_rejected`, `document.upload_failed` dans `audit.events`, au nom du client, avec des identifiants seulement. Aucun nom de fichier dans les journaux serveur. |
+
+## Conséquences
+- Migration `20261130120100_client_uploads.sql` (table `public.client_uploads` + RLS + `GRANT` par colonne, `private.client_upload_chunks`, fonctions `client_upload_*`). Tests pgTAP : `32_depots_client.test.sql`.
+- Code :
+  - `lib/file-signature.ts` ;
+  - `server/providers/malware/` ;
+  - `server/services/client-uploads.ts` ;
+  - `server/actions/portal.ts` ;
+  - `app/api/documents/uploads/[uploadId]/[index]/route.ts` ;
+  - `components/portal/upload-document.tsx` ;
+  - `app/[locale]/portal/documents/page.tsx` ;
+  - `app/api/cron/sync/route.ts`.
+- Tests : `tests/unit/file-signature.test.ts`, `tests/unit/client-uploads.test.ts`, `tests/e2e/client-uploads.spec.ts`.
+- **Risque accepté** : un fichier piégé d'un type permis (PDF ou image malveillants, Word sans macros mais exploitant une faille) peut arriver dans Clio. Les contrôles de type le réduisent sans l'éliminer. Ne sont **pas** détectés : un `.docx` qui charge un modèle distant (`TargetMode="External"`), des objets OLE intégrés, ou une archive Word qui contient d'autres fichiers. Leur détection demande de décompresser l'archive, donc un antivirus. Le nom « NON ANALYSÉ » prévient l'avocat avant l'ouverture.
+- **Données** : les fichiers transitent par Supabase Canada (ca-central-1) puis Clio (région CA). Ils ne quittent pas le Canada.
+- **Base** : des fichiers jusqu'à 25 Mo transitent brièvement par la base. La base gratuite (500 Mo) suffit pour la phase de test. Le passage au plan Pro est déjà prévu.
+- **Limite de débit de la route** : la base limite déjà les préparations, le volume et les réécritures. Une règle dans `server/security/rate-limit.ts` est réservée au responsable technique, et elle lui est proposée dans la demande de fusion.
+- **Pas de notification** à l'avocat dans cette version : le fichier est dans Clio.
+
+## Pour en sortir (avant le lancement officiel)
+1. Le cabinet choisit l'antivirus (GuardDuty ou Scanii, au Canada) et l'accepte comme sous-traitant (Loi 25).
+2. Écrire `server/providers/malware/<fournisseur>.ts`, enregistrer le verdict dans `client_uploads.scan_status` (nouvelle migration : paramètre de `client_upload_result`) et le brancher dans `getMalwareScanner()`. Un fichier « infected » est refusé (`INFECTED`). Un fichier « clean » part dans Clio sans le préfixe.
+3. Passer cet ADR à « remplacé ».

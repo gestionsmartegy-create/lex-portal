@@ -1,0 +1,159 @@
+-- Dépôt de documents par le client vers Clio (ADR 0046).
+begin;
+\ir _fixture.psql
+select plan(47);
+
+-- Une demande de document pour John (client 1, dossier 1, accès read_write), par l'équipe.
+select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
+insert into public.document_requests (id, matter_id, requested_from, title)
+values ('d5000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000001', 'Passeport');
+select tests.clear_authentication();
+
+-- Client 1 : préparation, nom nettoyé.
+select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal2');
+select set_config('tests.up1', public.client_upload_create(
+  '10000000-0000-0000-0000-000000000001', 'd5000000-0000-0000-0000-0000000000a1',
+  E'../pass\nport.pdf', 'application/pdf', 6)::text, true);
+select is((select file_name from public.client_uploads where id = current_setting('tests.up1')::uuid),
+  '..passport.pdf', 'nom nettoyé : ni séparateur ni caractère de contrôle');
+select is((select status from public.client_uploads where id = current_setting('tests.up1')::uuid),
+  'awaiting_file', 'préparé : en attente du fichier');
+select throws_ok($$ select clio_document_id from public.client_uploads $$, '42501', null,
+  'client : l''identifiant Clio n''est pas lisible');
+select throws_ok($$ select 1 from private.client_upload_chunks $$, '42501', null,
+  'client : les morceaux du fichier ne sont pas lisibles');
+-- Refus à la préparation : type, taille, nom, dossier d'un autre, demande inconnue.
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'a.exe', 'application/x-msdownload', 10) $$, '22023', null, 'type refusé');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'a.pdf', 'application/pdf', 26214401) $$, '22023', null, 'plus de 25 Mo refusé');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  E'\n', 'application/pdf', 10) $$, '22023', null, 'nom vide refusé');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000002', null,
+  'a.pdf', 'application/pdf', 10) $$, 'P0002', null, 'dossier d''un autre client : introuvable');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001',
+  gen_random_uuid(), 'a.pdf', 'application/pdf', 10) $$, 'P0002', null, 'demande inconnue : introuvable');
+-- Écriture directe interdite.
+select throws_ok($$ insert into public.client_uploads (matter_id, uploaded_by, file_name, declared_type,
+  size_bytes) values ('10000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000001', 'x.pdf', 'application/pdf', 1) $$, '42501', null,
+  'client : pas d''insertion directe');
+select throws_ok($$ update public.client_uploads set status = 'done' $$, '42501', null,
+  'client : pas de changement d''état direct');
+select throws_ok($$ select * from public.client_upload_claim(5) $$, '42501', null, 'client : pas de réservation');
+-- Morceaux : incomplet refusé, dépassement refusé, puis complet.
+select throws_ok(format('select public.client_upload_confirm(%L)', current_setting('tests.up1')),
+  '22023', null, 'fichier incomplet : confirmation refusée');
+select throws_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up1'),
+  encode('%PDF-1.4'::bytea, 'base64')), '22023', null, 'morceau plus grand que la taille annoncée : refusé');
+select throws_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up1'),
+  'pas du base64 !'), '22023', null, 'morceau illisible : refusé');
+select lives_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up1'),
+  encode('%PDF-1'::bytea, 'base64')), 'client : envoie son fichier');
+select lives_ok(format('select public.client_upload_confirm(%L)', current_setting('tests.up1')),
+  'client : confirme son envoi');
+select is((select status from public.client_uploads where id = current_setting('tests.up1')::uuid),
+  'pending', 'confirmé : à transmettre');
+select throws_ok(format('select public.client_upload_put_chunk(%L, 1, %L)', current_setting('tests.up1'),
+  encode('x'::bytea, 'base64')), 'P0002', null, 'après confirmation : plus de morceau');
+select tests.clear_authentication();
+
+-- Client 1 sans MFA : rien.
+select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal1');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'a.pdf', 'application/pdf', 10) $$, 'P0002', null, 'client sans MFA : introuvable');
+select is((select count(*)::int from public.client_uploads), 0, 'client sans MFA : aucun dépôt visible');
+select tests.clear_authentication();
+
+-- Client 2 : accès « read » seulement, et ne voit pas les dépôts de John ni n'y écrit.
+select tests.authenticate_as('00000000-0000-0000-0000-000000000002', 'aal2');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000002', null,
+  'a.pdf', 'application/pdf', 10) $$, 'P0002', null, 'accès en lecture seule : pas de dépôt');
+select is((select count(*)::int from public.client_uploads), 0, 'autre client : aucun dépôt visible');
+select tests.clear_authentication();
+
+-- Personnel : l'équipe voit le dépôt, hors équipe non ; personne ne dépose à la place du client.
+select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
+select is((select count(*)::int from public.client_uploads), 1, 'équipe : voit le dépôt');
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'a.pdf', 'application/pdf', 10) $$, 'P0002', null, 'personnel : ne dépose pas à la place du client');
+select tests.clear_authentication();
+select tests.authenticate_as('00000000-0000-0000-0000-00000000000c', 'aal1', 'oauth');
+select is((select count(*)::int from public.client_uploads), 0, 'hors équipe : aucun dépôt visible');
+select tests.clear_authentication();
+
+-- Serveur : réservation avec le fichier reconstitué, transmission, demande reçue, journal.
+set local role service_role;
+select is((select convert_from(decode(file_base64, 'base64'), 'UTF8') from public.client_upload_claim(2)),
+  '%PDF-1', 'serveur : dépôt réservé avec le fichier');
+select is((select count(*)::int from public.client_upload_claim(2)), 0, 'déjà réservé : pas de double envoi');
+select public.client_upload_result(current_setting('tests.up1')::uuid, 'done', '4242', null, repeat('a', 64));
+select is((select status || '/' || clio_document_id from public.client_uploads
+            where id = current_setting('tests.up1')::uuid), 'done/4242', 'transmis à Clio');
+select is((select status::text from public.document_requests where id = 'd5000000-0000-0000-0000-0000000000a1'),
+  'fulfilled', 'la demande est marquée reçue');
+reset role;
+select is((select count(*)::int from private.client_upload_chunks
+            where upload_id = current_setting('tests.up1')::uuid), 0, 'fichier effacé après transmission');
+select ok(exists (select 1 from audit.events where action = 'document.uploaded'
+                   and actor_id = '00000000-0000-0000-0000-000000000001'), 'dépôt journalisé au nom du client');
+
+-- Nom : inversion d'affichage retirée ; un morceau ne se réécrit pas ; volume en transit plafonné.
+select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal2');
+select set_config('tests.up2', public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  E'facture‮fdp.exe', 'application/pdf', 6)::text, true);
+select is((select file_name from public.client_uploads where id = current_setting('tests.up2')::uuid),
+  'facturefdp.exe', 'caractère d''inversion d''affichage retiré du nom');
+select lives_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up2'),
+  encode('%PDF-1'::bytea, 'base64')), 'morceau envoyé');
+select throws_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up2'),
+  encode('%PDF-2'::bytea, 'base64')), '22023', null, 'morceau déjà envoyé : pas de réécriture');
+select lives_ok(format('select public.client_upload_confirm(%L)', current_setting('tests.up2')), 'confirmé');
+select public.client_upload_create('10000000-0000-0000-0000-000000000001', null, 'gros1.pdf',
+  'application/pdf', 26214400);
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'gros2.pdf', 'application/pdf', 26214400) $$, '54000', null, 'plus de 50 Mo en transit : refusé');
+select set_config('tests.up4', public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'vieux.pdf', 'application/pdf', 6)::text, true);
+select lives_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up4'),
+  encode('%PDF-1'::bytea, 'base64')), 'morceau du dépôt ancien envoyé');
+select lives_ok(format('select public.client_upload_confirm(%L)', current_setting('tests.up4')),
+  'dépôt ancien confirmé');
+select tests.clear_authentication();
+
+-- Refus définitif : fichier effacé.
+update public.client_uploads set next_attempt_at = now() + interval '1 day'
+ where id = current_setting('tests.up4')::uuid;
+set local role service_role;
+select is((select count(*)::int from public.client_upload_claim(2)), 1, 'serveur : réserve le dépôt suivant');
+select public.client_upload_result(current_setting('tests.up2')::uuid, 'rejected', null, 'TYPE_NOT_ALLOWED', null);
+reset role;
+select is((select status || '/' || last_error from public.client_uploads
+            where id = current_setting('tests.up2')::uuid), 'rejected/TYPE_NOT_ALLOWED', 'refus définitif');
+select is((select count(*)::int from private.client_upload_chunks
+            where upload_id = current_setting('tests.up2')::uuid), 0, 'fichier effacé après refus');
+
+-- Expiration : préparation abandonnée (1 h) et dépôt jamais transmis (2 jours), fichiers effacés.
+update public.client_uploads set created_at = now() - interval '3 days'
+ where file_name = 'gros1.pdf' or id = current_setting('tests.up4')::uuid;
+set local role service_role;
+select is(public.client_upload_expire(), 2, 'deux dépôts expirés');
+reset role;
+select is((select status from public.client_uploads where file_name = 'gros1.pdf'), 'expired',
+  'préparation abandonnée : expirée');
+select is((select status || '/' || last_error from public.client_uploads
+            where id = current_setting('tests.up4')::uuid), 'failed/STALE', 'jamais transmis : non transmis');
+select is((select count(*)::int from private.client_upload_chunks
+            where upload_id = current_setting('tests.up4')::uuid), 0, 'fichier effacé après expiration');
+
+-- Limite : 20 préparations par heure (2 déjà faites dans l'heure : up1, up2).
+select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal2');
+select public.client_upload_create('10000000-0000-0000-0000-000000000001', null, 'f' || g || '.pdf',
+  'application/pdf', 10) from generate_series(1, 18) g;
+select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
+  'trop.pdf', 'application/pdf', 10) $$, '54000', null, 'vingt-et-unième dépôt dans l''heure : refusé');
+select tests.clear_authentication();
+
+select * from finish();
+rollback;

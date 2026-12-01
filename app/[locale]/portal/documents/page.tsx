@@ -1,11 +1,14 @@
 import { FilePen, FileQuestion } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { DocumentList } from "@/components/portal/lists";
+import { DocumentList, UploadList } from "@/components/portal/lists";
+import { UploadDocument } from "@/components/portal/upload-document";
 import { TabLinks } from "@/components/portal/tab-links";
 import { InfoNote, PageHeader, SectionCard } from "@/components/portal/ui";
 import { DemoDataBadge } from "@/components/shared/demo-data-badge";
 import { formatCalendarDate, formatDate } from "@/lib/format";
+import { confirmUploadAction, prepareUploadAction } from "@/server/actions/portal";
 import { requireClientSession } from "@/server/auth/session";
+import { listClientUploads, listUploadableMatters } from "@/server/services/client-uploads";
 import {
   listDocuments,
   listPendingRequests,
@@ -24,12 +27,21 @@ export default async function DocumentsPage({
   await requireClientSession(locale, `/${locale}/portal/documents`);
   const sp = await searchParams;
   const tab = TABS.find((x) => x === sp.tab) ?? "shared";
-  const [t, documents, requests, signatures] = await Promise.all([
+  const [t, documents, requests, signatures, uploadable, uploads] = await Promise.all([
     getTranslations("portal.documents"),
     listDocuments({ tab }),
     listPendingRequests(undefined, locale),
     listPendingSignatures(),
+    listUploadableMatters(),
+    listClientUploads(),
   ]);
+  // Demande déjà servie par un envoi en cours de transmission : on le dit au client.
+  const sentForRequest = new Set(
+    uploads
+      .filter((u) => u.requestId && (u.status === "pending" || u.status === "done"))
+      .map((u) => u.requestId),
+  );
+  const uploadProps = { prepareAction: prepareUploadAction, confirmAction: confirmUploadAction, locale };
 
   return (
     <>
@@ -75,10 +87,11 @@ export default async function DocumentsPage({
               <ul className="space-y-3">
                 {requests.map((r) => {
                   const matter = r.matters as unknown as { display_number: string | null } | null;
+                  const target = uploadable.find((m) => m.id === r.matter_id);
                   return (
                     <li key={r.id} className="flex gap-3">
                       <FileQuestion aria-hidden className="mt-0.5 size-5 shrink-0 text-gold-ink" />
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-marine">{r.title}</p>
                         {r.description ? <p className="text-xs text-ink-muted">{r.description}</p> : null}
                         <p className="text-xs text-ink-muted">
@@ -91,14 +104,24 @@ export default async function DocumentsPage({
                             .filter(Boolean)
                             .join(" · ")}
                         </p>
+                        {sentForRequest.has(r.id) ? (
+                          <p className="mt-1 text-xs font-medium text-marine">{t("upload.sentForRequest")}</p>
+                        ) : null}
+                        {target ? (
+                          <div className="mt-2">
+                            <UploadDocument {...uploadProps} matters={[target]} requestId={r.id} compact />
+                          </div>
+                        ) : null}
                       </div>
                     </li>
                   );
                 })}
               </ul>
-              <div className="mt-4">
-                <InfoNote>{t("uploadSoon")}</InfoNote>
-              </div>
+              {requests.some((r) => !uploadable.some((m) => m.id === r.matter_id)) ? (
+                <div className="mt-4">
+                  <InfoNote>{t("upload.readOnly")}</InfoNote>
+                </div>
+              ) : null}
             </SectionCard>
           ) : null}
         </div>
@@ -112,9 +135,27 @@ export default async function DocumentsPage({
           active: x === tab,
         }))}
       />
-      <SectionCard>
-        <DocumentList documents={documents} />
-      </SectionCard>
+      {tab === "uploads" ? (
+        <SectionCard>
+          <div className="mb-4">
+            {uploadable.length > 0 ? (
+              <UploadDocument {...uploadProps} matters={uploadable} />
+            ) : (
+              <InfoNote>{t("upload.readOnly")}</InfoNote>
+            )}
+          </div>
+          <UploadList uploads={uploads} />
+          {documents.length > 0 ? (
+            <div className="mt-4 border-t border-gray-100 pt-4">
+              <DocumentList documents={documents} />
+            </div>
+          ) : null}
+        </SectionCard>
+      ) : (
+        <SectionCard>
+          <DocumentList documents={documents} />
+        </SectionCard>
+      )}
     </>
   );
 }

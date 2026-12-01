@@ -18,6 +18,20 @@ export type DocumentRow = {
   matters: { display_number: string | null; is_mock: boolean } | null;
 };
 
+/** Document envoyé par le client (ADR 0046) : état de sa transmission au cabinet. */
+export type ClientUploadView = {
+  id: string;
+  matterId: string;
+  requestId: string | null;
+  fileName: string;
+  sizeBytes: number;
+  status: "awaiting_file" | "pending" | "done" | "rejected" | "failed";
+  lastError: string | null;
+  createdAt: string;
+  depositedAt: string | null;
+  matterNumber: string | null;
+};
+
 export type InvoiceRow = {
   id: string;
   matter_id: string;

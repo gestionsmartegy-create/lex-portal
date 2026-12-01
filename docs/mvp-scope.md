@@ -8,7 +8,7 @@
 | Tableau de bord | MVP indispensable | Valeur perçue immédiate pour le client |
 | Liste et détail des dossiers (lecture) | MVP indispensable | Capacité Clio confirmée (lecture) |
 | Documents — consultation et téléchargement | MVP indispensable | Capacité API confirmée pour la lecture, sous réserve du dépôt retenu |
-| Documents — téléversement client | MVP (Phase 3) | SharePoint retenu (ADR 0004) ; dépend de l'App Registration Graph et du choix de l'antivirus |
+| Documents — téléversement client | MVP (Phase 3, **anticipé le 2026-11-30**) | Vers **Clio Documents**, sans antivirus pour l'instant (ADR 0046, temporaire) ; antivirus à choisir avant le lancement officiel |
 | Calendrier (lecture) | MVP indispensable | Ressource Clio confirmée |
 | Factures (lecture seule, sans paiement) | MVP indispensable | Ressource Clio confirmée en lecture |
 | Notifications in-app | MVP optionnel | Valeur ajoutée, faible risque technique |

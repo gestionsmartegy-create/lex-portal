@@ -1,4 +1,12 @@
-import { CalendarDays, CreditCard, Download, ExternalLink, FileText, MessageSquare } from "lucide-react";
+import {
+  CalendarDays,
+  CreditCard,
+  Download,
+  ExternalLink,
+  FileText,
+  MessageSquare,
+  Upload,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +20,13 @@ import {
   formatRelative,
 } from "@/lib/format";
 import type { DocumentStatus, InvoiceStatus } from "@/types/domain";
-import type { AppointmentRow, ConversationSummary, DocumentRow, InvoiceRow } from "@/types/portal";
+import type {
+  AppointmentRow,
+  ClientUploadView,
+  ConversationSummary,
+  DocumentRow,
+  InvoiceRow,
+} from "@/types/portal";
 import { EmptyState } from "./ui";
 
 const DOC_TONE: Record<DocumentStatus, StatusTone> = {
@@ -58,6 +72,49 @@ export function DocumentList({ documents }: { documents: DocumentRow[] }) {
           </Button>
         </li>
       ))}
+    </ul>
+  );
+}
+
+const UPLOAD_TONE: Record<ClientUploadView["status"], StatusTone> = {
+  awaiting_file: "pending",
+  pending: "pending",
+  done: "completed",
+  rejected: "urgent",
+  failed: "warning",
+};
+const UPLOAD_REASONS = new Set(["TYPE_NOT_ALLOWED", "WORD_MACROS", "SIZE_MISMATCH", "INFECTED"]);
+
+/** Documents envoyés par le client (ADR 0046) : état de la transmission au cabinet, jamais de lien. */
+export function UploadList({ uploads }: { uploads: ClientUploadView[] }) {
+  const t = useTranslations("portal.documents.upload");
+  const locale = useLocale();
+  if (uploads.length === 0) return <EmptyState icon={Upload} message={t("none")} />;
+  return (
+    <ul className="divide-y divide-gray-100">
+      {uploads.map((u) => {
+        const reason =
+          u.status === "rejected"
+            ? t(`reason.${u.lastError && UPLOAD_REASONS.has(u.lastError) ? u.lastError : "TYPE_NOT_ALLOWED"}`)
+            : u.status === "failed"
+              ? t("reason.failed")
+              : null;
+        return (
+          <li key={u.id} className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
+            <FileText aria-hidden className="size-5 shrink-0 text-gold-ink" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium break-words text-marine">{u.fileName}</p>
+              <p className="text-xs text-ink-muted">
+                {[u.matterNumber, formatDate(u.createdAt, locale), formatBytes(u.sizeBytes, locale)]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {reason ? <p className="text-xs text-danger-ink">{reason}</p> : null}
+            </div>
+            <StatusBadge tone={UPLOAD_TONE[u.status]} label={t(`status.${u.status}`)} />
+          </li>
+        );
+      })}
     </ul>
   );
 }

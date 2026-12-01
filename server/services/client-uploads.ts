@@ -1,0 +1,217 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { after } from "next/server";
+import { z } from "zod";
+import { detectUploadType, safeUploadName, UPLOAD_CHUNK_BYTES, type UploadType } from "@/lib/file-signature";
+import { getUser } from "@/server/auth/session";
+import { createSupabaseServerClient } from "@/server/db/server-client";
+import { createSupabaseServiceClient } from "@/server/db/service-client";
+import { getClioDocumentsGateway, getMalwareScanner } from "@/server/providers";
+import { ClioError } from "@/server/providers/clio/gateway";
+import { assertMatterAccess, canWriteMatter } from "@/server/services/access-control";
+import { listMatters } from "@/server/services/matter";
+import type { ClientUploadView } from "@/types/portal";
+
+/**
+ * Dépôt de documents par le client, transmis à Clio Documents (ADR 0046).
+ *  1. préparation (accès read_write revérifié ici, puis par la base) ;
+ *  2. envoi du fichier en morceaux de 3 Mo, gardés brièvement dans la base (jamais lisibles par l'API) ;
+ *  3. confirmation, puis traitement en arrière-plan : type réel, antivirus (aucun pour l'instant),
+ *     envoi dans Clio, effacement du fichier. Le planificateur reprend les échecs.
+ * service_role : uniquement dans pushPendingClientUploads et expireClientUploads (synchronisation,
+ * usage permis, AGENTS.md §6). Aucune URL de Clio ni d'Amazon n'est transmise au navigateur.
+ */
+export type UploadErrorCode = "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "INCOMPLETE" | "FAILED";
+type Result<T = object> = ({ ok: true } & T) | { ok: false; code: UploadErrorCode };
+
+/** Préfixe du nom dans Clio tant qu'aucun antivirus n'analyse les fichiers (ADR 0046). */
+export const NOT_SCANNED_PREFIX = "NON ANALYSÉ – ";
+
+function mapError(code: string | undefined): UploadErrorCode {
+  if (code === "P0002") return "NOT_FOUND";
+  if (code === "22023") return "INVALID";
+  if (code === "54000") return "RATE_LIMITED";
+  return "FAILED";
+}
+
+export async function prepareClientUpload(input: {
+  matterId: string;
+  requestId: string | null;
+  fileName: string;
+  type: UploadType;
+  size: number;
+}): Promise<Result<{ id: string }>> {
+  await assertMatterAccess(input.matterId, "read_write");
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("client_upload_create", {
+    p_matter: input.matterId,
+    p_request: input.requestId as unknown as string,
+    // Nom sûr dès la préparation : extension du type, sans caractère de mise en forme Unicode.
+    p_file_name: safeUploadName(input.fileName, input.type),
+    p_type: input.type,
+    p_size: input.size,
+  });
+  if (error || !data) return { ok: false, code: mapError(error?.code) };
+  return { ok: true, id: data };
+}
+
+const uploadId = z.uuid();
+
+/** Un morceau du fichier : la base revérifie le déposant, l'état du dépôt et la taille annoncée. */
+export async function putClientUploadChunk(id: string, index: number, bytes: Uint8Array): Promise<Result> {
+  if (!uploadId.safeParse(id).success || !Number.isInteger(index) || index < 0 || index > 15)
+    return { ok: false, code: "NOT_FOUND" };
+  if (bytes.byteLength === 0 || bytes.byteLength > UPLOAD_CHUNK_BYTES) return { ok: false, code: "INVALID" };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("client_upload_put_chunk", {
+    p_id: id,
+    p_index: index,
+    p_base64: Buffer.from(bytes).toString("base64"),
+  });
+  return error ? { ok: false, code: mapError(error.code) } : { ok: true };
+}
+
+/** Fin de l'envoi : la base exige le fichier complet ; le traitement part aussitôt, en arrière-plan. */
+export async function confirmClientUpload(id: string): Promise<Result> {
+  if (!uploadId.safeParse(id).success) return { ok: false, code: "NOT_FOUND" };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("client_upload_confirm", { p_id: id });
+  if (error) return { ok: false, code: error.code === "22023" ? "INCOMPLETE" : mapError(error.code) };
+  processClientUploadsInBackground();
+  return { ok: true };
+}
+
+export type ClientUpload = ClientUploadView;
+
+/** Dépôts du client connecté (RLS : les siens, sur un dossier encore autorisé), hors préparations expirées. */
+export async function listClientUploads(): Promise<ClientUpload[]> {
+  const user = await getUser();
+  if (!user) return [];
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("client_uploads")
+    .select(
+      "id, matter_id, request_id, file_name, size_bytes, status, last_error, created_at, deposited_at, matters(display_number)",
+    )
+    .neq("status", "expired")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  return (data ?? []).map((u) => ({
+    id: u.id,
+    matterId: u.matter_id,
+    requestId: u.request_id,
+    fileName: u.file_name,
+    sizeBytes: Number(u.size_bytes),
+    status: u.status as ClientUpload["status"],
+    lastError: u.last_error,
+    createdAt: u.created_at,
+    depositedAt: u.deposited_at,
+    matterNumber: (u.matters as unknown as { display_number: string | null } | null)?.display_number ?? null,
+  }));
+}
+
+/** Dossiers ouverts où le client peut déposer (accès read_write), pour le formulaire. */
+export async function listUploadableMatters(): Promise<{ id: string; label: string }[]> {
+  const matters = await listMatters("active");
+  const writable = await Promise.all(matters.map((m) => canWriteMatter(m.id)));
+  return matters
+    .filter((_, i) => writable[i])
+    .map((m) => ({ id: m.id, label: [m.display_number, m.title].filter(Boolean).join(" — ") }));
+}
+
+/** Traitement immédiat, après la réponse (comme le dépôt des contrats, ADR 0045). */
+export function processClientUploadsInBackground() {
+  after(async () => {
+    try {
+      await pushPendingClientUploads(2);
+    } catch {
+      console.error(JSON.stringify({ event: "client_uploads_failed", code: "UNEXPECTED" }));
+    }
+  });
+}
+
+/**
+ * Transmission à Clio. Simulateur (accord du cabinet absent, poste local, serveur de test) : rien
+ * n'est réservé ni marqué « transmis » (AGENTS.md §2.7) ; les dépôts restent « en attente ».
+ */
+export async function pushPendingClientUploads(limit = 2) {
+  const gateway = getClioDocumentsGateway();
+  if (gateway.isMock) return { done: 0, rejected: 0, failed: 0, mock: true };
+  const admin = createSupabaseServiceClient();
+  const { data, error } = await admin.rpc("client_upload_claim", { p_limit: limit });
+  if (error) {
+    console.error(JSON.stringify({ event: "client_upload_claim_failed", code: error.code }));
+    return { done: 0, rejected: 0, failed: 0, mock: false };
+  }
+  const scanner = getMalwareScanner();
+  let done = 0;
+  let rejected = 0;
+  let failed = 0;
+  const report = (
+    id: string,
+    outcome: "done" | "rejected" | "retry",
+    extra: { clioId?: string; error?: string; sha256?: string },
+  ) =>
+    admin.rpc("client_upload_result", {
+      p_id: id,
+      p_outcome: outcome,
+      p_clio_id: (extra.clioId ?? null) as unknown as string,
+      p_error: (extra.error ?? null) as unknown as string,
+      p_sha256: (extra.sha256 ?? null) as unknown as string,
+    });
+
+  for (const u of data ?? []) {
+    const bytes = new Uint8Array(Buffer.from(u.file_base64 ?? "", "base64"));
+    // Contrôles du fichier : un refus est définitif (le client est prévenu dans « Mes dépôts »).
+    const check = detectUploadType(bytes);
+    const verdict = check.ok && bytes.byteLength === Number(u.size_bytes) ? await scanner.scan(bytes) : null;
+    const refusal =
+      bytes.byteLength !== Number(u.size_bytes)
+        ? "SIZE_MISMATCH"
+        : !check.ok
+          ? check.code
+          : verdict === "infected"
+            ? "INFECTED"
+            : null;
+    if (refusal || !check.ok) {
+      console.error(JSON.stringify({ event: "client_upload_rejected", upload_id: u.id, code: refusal }));
+      await report(u.id, "rejected", { error: refusal ?? "TYPE_NOT_ALLOWED" });
+      rejected += 1;
+      continue;
+    }
+    try {
+      const matterId = /^\d{1,15}$/.test(u.clio_matter_id ?? "") ? Number(u.clio_matter_id) : null;
+      if (!matterId) throw new NoClioMatter();
+      const clioId = await gateway.uploadDocument({
+        matterId,
+        previousDocumentId: null,
+        // Extension du type RÉEL détecté : jamais celle choisie par le client (.exe, .html…).
+        name: (verdict === "clean" ? "" : NOT_SCANNED_PREFIX) + safeUploadName(u.file_name, check.type),
+        contentType: check.type,
+        bytes,
+      });
+      await report(u.id, "done", {
+        clioId: String(clioId),
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      });
+      done += 1;
+    } catch (e) {
+      const code =
+        e instanceof NoClioMatter ? "NO_CLIO_MATTER" : e instanceof ClioError ? e.code : "UPSTREAM";
+      // Identifiants seulement (AGENTS.md §5) : jamais le nom du fichier.
+      console.error(JSON.stringify({ event: "client_upload_failed", upload_id: u.id, code }));
+      await report(u.id, "retry", { error: code });
+      failed += 1;
+    }
+  }
+  return { done, rejected, failed, mock: false };
+}
+
+class NoClioMatter extends Error {}
+
+/** Planificateur : préparations jamais terminées (plus d'une heure), fichier effacé. */
+export async function expireClientUploads() {
+  const { data, error } = await createSupabaseServiceClient().rpc("client_upload_expire");
+  if (error) console.error(JSON.stringify({ event: "client_upload_expire_failed", code: error.code }));
+  return { expired: data ?? 0 };
+}

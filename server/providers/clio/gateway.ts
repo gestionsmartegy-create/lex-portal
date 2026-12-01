@@ -1,4 +1,5 @@
 import "server-only";
+import type { UploadType } from "@/lib/file-signature";
 import type {
   ClioBill,
   ClioCalendar,
@@ -15,7 +16,8 @@ export type ClioDocumentUpload = {
   /** Document Clio existant : le fichier en devient une nouvelle version. */
   previousDocumentId: number | null;
   name: string;
-  contentType: "application/pdf";
+  /** PDF des contrats (ADR 0038) ou type réel vérifié d'un dépôt client (ADR 0046). */
+  contentType: UploadType;
   bytes: Uint8Array;
 };
 
