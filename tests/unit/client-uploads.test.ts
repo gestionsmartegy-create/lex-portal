@@ -9,10 +9,24 @@ const serverRpc = vi.fn();
 const upload = vi.fn();
 let isMock = false;
 vi.mock("@/server/auth/session", () => ({ getUser: vi.fn(async () => ({ id: "u-1" })) }));
+/** Lecture du numéro de confirmation : `.select().in()` (service) ou `.select().eq().maybeSingle()` (session). */
+const numbers = () => ({
+  select: () => ({
+    in: async () => ({ data: [{ id: ID, confirmation_number: "DEP-2026-000042" }], error: null }),
+    eq: () => ({
+      maybeSingle: async () => ({ data: { confirmation_number: "DEP-2026-000042" }, error: null }),
+    }),
+  }),
+});
 vi.mock("@/server/db/server-client", () => ({
-  createSupabaseServerClient: vi.fn(async () => ({ rpc: serverRpc })),
+  createSupabaseServerClient: vi.fn(async () => ({ rpc: serverRpc, from: numbers })),
 }));
-vi.mock("@/server/db/service-client", () => ({ createSupabaseServiceClient: vi.fn(() => ({ rpc })) }));
+vi.mock("@/server/db/service-client", () => ({
+  createSupabaseServiceClient: vi.fn(() => ({ rpc, from: numbers })),
+}));
+const notifyUploadReceived = vi.fn(async () => undefined);
+const notifyUploadRejected = vi.fn(async () => undefined);
+vi.mock("@/server/services/upload-notifier", () => ({ notifyUploadReceived, notifyUploadRejected }));
 vi.mock("@/server/providers", async () => {
   const { NoMalwareScanner } = await import("@/server/providers/malware/none");
   return {
@@ -47,6 +61,8 @@ beforeEach(() => {
   rpc.mockReset();
   serverRpc.mockReset();
   upload.mockReset();
+  notifyUploadReceived.mockClear();
+  notifyUploadRejected.mockClear();
   isMock = false;
 });
 
@@ -61,12 +77,14 @@ describe("transmission des dépôts à Clio", () => {
       expect.objectContaining({
         matterId: 123,
         previousDocumentId: null,
-        name: `${NOT_SCANNED_PREFIX}passeport.pdf`,
+        name: `${NOT_SCANNED_PREFIX}DEP-2026-000042 – passeport.pdf`,
         contentType: "application/pdf",
       }),
     );
     expect(outcome()).toMatchObject({ p_id: ID, p_outcome: "done", p_clio_id: "987" });
     expect(outcome().p_sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(notifyUploadReceived).toHaveBeenCalledWith(ID);
+    expect(notifyUploadRejected).not.toHaveBeenCalled();
   });
 
   it("exécutable renommé en .pdf : refusé, jamais envoyé à Clio", async () => {
@@ -78,6 +96,8 @@ describe("transmission des dépôts à Clio", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(await pushPendingClientUploads()).toMatchObject({ done: 0, rejected: 1 });
     expect(upload).not.toHaveBeenCalled();
+    expect(notifyUploadRejected).toHaveBeenCalledWith(ID, "TYPE_NOT_ALLOWED");
+    expect(notifyUploadReceived).not.toHaveBeenCalled();
     expect(outcome()).toMatchObject({ p_outcome: "rejected", p_error: "TYPE_NOT_ALLOWED" });
     expect(log.mock.calls.flat().join(" ")).not.toContain("passeport");
     log.mockRestore();
@@ -135,7 +155,7 @@ describe("préparation et confirmation", () => {
     expect(await confirmClientUpload(ID)).toEqual({ ok: false, code: "INCOMPLETE" });
     expect(scheduled).toHaveLength(0);
     serverRpc.mockResolvedValueOnce({ error: null });
-    expect(await confirmClientUpload(ID)).toEqual({ ok: true });
+    expect(await confirmClientUpload(ID)).toEqual({ ok: true, number: "DEP-2026-000042" });
     expect(scheduled).toHaveLength(1);
   });
 });
@@ -150,7 +170,7 @@ describe("nom envoyé à Clio", () => {
     upload.mockResolvedValue(988);
     await pushPendingClientUploads();
     expect(upload).toHaveBeenCalledWith(
-      expect.objectContaining({ name: `${NOT_SCANNED_PREFIX}facture.pdf` }),
+      expect.objectContaining({ name: `${NOT_SCANNED_PREFIX}DEP-2026-000042 – facture.pdf` }),
     );
   });
 });

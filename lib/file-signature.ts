@@ -13,8 +13,8 @@ export const UPLOAD_TYPES = [
 ] as const;
 export type UploadType = (typeof UPLOAD_TYPES)[number];
 
-/** 25 Mo au plus (aligné sur la base). */
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+/** 30 Mo au plus (aligné sur la base). */
+export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 /** Morceaux de 3 Mo : sous la limite d'une requête chez l'hébergeur. */
 export const UPLOAD_CHUNK_BYTES = 3 * 1024 * 1024;
 /** Extensions proposées dans le sélecteur de fichiers (indicatif : le contenu fait foi). */

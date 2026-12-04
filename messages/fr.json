@@ -224,6 +224,34 @@
       "cta": "Ouvrir le portail",
       "signature": "Lex Canada Law",
       "settings": "Vous pouvez désactiver ces e-mails dans votre profil."
+    },
+    "upload": {
+      "greeting": "Bonjour,",
+      "greetingName": "Bonjour {name},",
+      "signature": "Lex Canada Law",
+      "settings": "Vous pouvez désactiver ces e-mails dans votre profil.",
+      "accepted": "Fichiers acceptés : PDF, JPG, PNG, HEIC ou Word (.docx), 30 Mo au plus par fichier.",
+      "reasons": {
+        "TYPE_NOT_ALLOWED": "Raison : ce type de fichier n'est pas accepté.",
+        "WORD_MACROS": "Raison : le document Word contient des macros, ce qui n'est pas accepté pour des raisons de sécurité.",
+        "SIZE_MISMATCH": "Raison : le fichier est arrivé incomplet. Envoyez-le de nouveau.",
+        "INFECTED": "Raison : le fichier a été bloqué par l'analyse de sécurité."
+      },
+      "received": {
+        "subject": "Document reçu — n° {number} — Lex Canada Law",
+        "body": "Votre document a bien été reçu par le cabinet. Numéro de confirmation : {number}. Conservez ce numéro si vous devez en parler à votre avocat.",
+        "cta": "Voir mes dépôts"
+      },
+      "receivedStaff": {
+        "subject": "Nouveau document déposé par un client — n° {number}",
+        "body": "Un client a déposé un document dans le portail. Il est maintenant dans le dossier Clio, sous le numéro de confirmation {number}. Pour votre confidentialité, les détails ne sont disponibles que dans le portail et dans Clio.",
+        "cta": "Ouvrir le dossier"
+      },
+      "rejected": {
+        "subject": "Document non accepté — n° {number} — Lex Canada Law",
+        "body": "Votre document n° {number} n'a pas pu être accepté.",
+        "cta": "Déposer de nouveau"
+      }
     }
   },
   "portal": {
@@ -359,7 +387,7 @@
         "matter": "Dossier",
         "chooseMatter": "Choisissez un dossier",
         "file": "Fichier",
-        "hint": "PDF, JPG, PNG, HEIC ou Word (.docx), 25 Mo au plus.",
+        "hint": "PDF, JPG, PNG, HEIC ou Word (.docx), 30 Mo au plus par fichier.",
         "submit": "Envoyer",
         "cancel": "Annuler",
         "progressLabel": "Progression de l'envoi",
@@ -383,14 +411,16 @@
         },
         "errors": {
           "TYPE_NOT_ALLOWED": "Ce type de fichier n'est pas accepté : PDF, JPG, PNG, HEIC ou Word (.docx).",
-          "TOO_LARGE": "Le fichier dépasse 25 Mo.",
+          "TOO_LARGE": "Le fichier dépasse 30 Mo. Fichiers acceptés : PDF, JPG, PNG, HEIC ou Word (.docx), 30 Mo au plus.",
           "NOT_FOUND": "Vous ne pouvez pas déposer de document dans ce dossier.",
           "INVALID": "Ce fichier ne peut pas être envoyé.",
           "RATE_LIMITED": "Vous avez envoyé beaucoup de documents dans la dernière heure. Réessayez plus tard.",
           "INCOMPLETE": "L'envoi a été interrompu. Réessayez.",
           "FAILED": "L'envoi a échoué. Réessayez."
         },
-        "sentForRequest": "Document envoyé : en attente de transmission au cabinet."
+        "sentForRequest": "Document envoyé : en attente de transmission au cabinet.",
+        "number": "N° {number}",
+        "successNumber": "Document envoyé, n° de confirmation {number}. Vous recevrez une confirmation quand il sera transmis à votre avocat."
       }
     },
     "messages": {
@@ -507,7 +537,10 @@
         "cancelled": "Une date de cour a été annulée"
       },
       "courtChangeBody": "{kind} : {when}. Voir le détail et les consignes de votre avocat.",
-      "contractReminderTitle": "Rappel : un contrat vous attend"
+      "contractReminderTitle": "Rappel : un contrat vous attend",
+      "uploadReceivedTitle": "Document reçu par le cabinet — n° {number}",
+      "uploadReceivedBody": "Votre document a été transmis à votre avocat.",
+      "uploadRejectedTitle": "Document non accepté — n° {number}"
     },
     "search": {
       "label": "Rechercher dans le portail",

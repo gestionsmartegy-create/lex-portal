@@ -141,3 +141,47 @@ export async function portalNoticeEmail(params: {
 <p>${escapeHtml(t("signature"))}</p></body></html>`;
   return { to: params.to, subject: t("subject"), text: lines.join("\n"), html };
 }
+
+/**
+ * Dépôt d'un document par un client (ADR 0046) : confirmation de réception (cliente, avocat) ou refus
+ * avec sa raison (cliente). Le numéro de confirmation seulement : ni nom de fichier, ni dossier, ni
+ * nom du client (un e-mail peut être lu ou transféré hors du portail sécurisé).
+ */
+export type UploadEmailKind = "received" | "receivedStaff" | "rejected";
+export type UploadRejectReason = "TYPE_NOT_ALLOWED" | "WORD_MACROS" | "SIZE_MISMATCH" | "INFECTED";
+
+export async function uploadEmail(params: {
+  to: string;
+  locale: "en" | "fr";
+  firstName?: string | null;
+  link: string;
+  number: string;
+  kind: UploadEmailKind;
+  reason?: UploadRejectReason;
+}): Promise<OutgoingEmail> {
+  const t = await getTranslations({ locale: params.locale, namespace: `emails.upload.${params.kind}` });
+  const tr = await getTranslations({ locale: params.locale, namespace: "emails.upload" });
+  const greeting = params.firstName ? tr("greetingName", { name: params.firstName }) : tr("greeting");
+  const body = t("body", { number: params.number });
+  const extra =
+    params.kind === "rejected" ? [tr(`reasons.${params.reason ?? "TYPE_NOT_ALLOWED"}`), tr("accepted")] : [];
+  const lines = [
+    greeting,
+    "",
+    body,
+    ...extra.flatMap((x) => ["", x]),
+    "",
+    params.link,
+    "",
+    tr("settings"),
+    "",
+    tr("signature"),
+  ];
+  const html = `<!doctype html><html lang="${params.locale}"><body style="font-family:Arial,sans-serif;color:#0d1b3e;max-width:560px">
+<p>${escapeHtml(greeting)}</p><p>${escapeHtml(body)}</p>
+${extra.map((x) => `<p>${escapeHtml(x)}</p>`).join("\n")}
+<p><a href="${escapeHtml(params.link)}" style="display:inline-block;background:#0d1b3e;color:#fff;padding:12px 24px;text-decoration:none;letter-spacing:.08em;text-transform:uppercase;font-size:13px">${escapeHtml(t("cta"))}</a></p>
+<p style="color:#4a4a5a;font-size:13px">${escapeHtml(tr("settings"))}</p>
+<p>${escapeHtml(tr("signature"))}</p></body></html>`;
+  return { to: params.to, subject: t("subject", { number: params.number }), text: lines.join("\n"), html };
+}

@@ -105,13 +105,21 @@ export function UploadList({ uploads }: { uploads: ClientUploadView[] }) {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium break-words text-marine">{u.fileName}</p>
               <p className="text-xs text-ink-muted">
-                {[u.matterNumber, formatDate(u.createdAt, locale), formatBytes(u.sizeBytes, locale)]
+                {[
+                  t("number", { number: u.confirmationNumber }),
+                  u.matterNumber,
+                  formatDate(u.createdAt, locale),
+                  formatBytes(u.sizeBytes, locale),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
               {reason ? <p className="text-xs text-danger-ink">{reason}</p> : null}
             </div>
-            <StatusBadge tone={UPLOAD_TONE[u.status]} label={t(`status.${u.status}`)} />
+            {/* Petit écran : l'état passe sous le nom, pour laisser la place au nom du fichier. */}
+            <div className="basis-full pl-8 sm:basis-auto sm:pl-0">
+              <StatusBadge tone={UPLOAD_TONE[u.status]} label={t(`status.${u.status}`)} />
+            </div>
           </li>
         );
       })}

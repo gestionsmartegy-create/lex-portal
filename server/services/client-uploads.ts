@@ -10,6 +10,7 @@ import { getClioDocumentsGateway, getMalwareScanner } from "@/server/providers";
 import { ClioError } from "@/server/providers/clio/gateway";
 import { assertMatterAccess, canWriteMatter } from "@/server/services/access-control";
 import { listMatters } from "@/server/services/matter";
+import { notifyUploadReceived, notifyUploadRejected } from "@/server/services/upload-notifier";
 import type { ClientUploadView } from "@/types/portal";
 
 /**
@@ -72,13 +73,19 @@ export async function putClientUploadChunk(id: string, index: number, bytes: Uin
 }
 
 /** Fin de l'envoi : la base exige le fichier complet ; le traitement part aussitôt, en arrière-plan. */
-export async function confirmClientUpload(id: string): Promise<Result> {
+export async function confirmClientUpload(id: string): Promise<Result<{ number: string | null }>> {
   if (!uploadId.safeParse(id).success) return { ok: false, code: "NOT_FOUND" };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.rpc("client_upload_confirm", { p_id: id });
   if (error) return { ok: false, code: error.code === "22023" ? "INCOMPLETE" : mapError(error.code) };
   processClientUploadsInBackground();
-  return { ok: true };
+  // Numéro de confirmation, lu avec la session du client (RLS : son dépôt).
+  const { data } = await supabase
+    .from("client_uploads")
+    .select("confirmation_number")
+    .eq("id", id)
+    .maybeSingle();
+  return { ok: true, number: data?.confirmation_number ?? null };
 }
 
 export type ClientUpload = ClientUploadView;
@@ -91,7 +98,7 @@ export async function listClientUploads(): Promise<ClientUpload[]> {
   const { data } = await supabase
     .from("client_uploads")
     .select(
-      "id, matter_id, request_id, file_name, size_bytes, status, last_error, created_at, deposited_at, matters(display_number)",
+      "id, matter_id, request_id, confirmation_number, file_name, size_bytes, status, last_error, created_at, deposited_at, matters(display_number)",
     )
     .neq("status", "expired")
     .order("created_at", { ascending: false })
@@ -100,6 +107,7 @@ export async function listClientUploads(): Promise<ClientUpload[]> {
     id: u.id,
     matterId: u.matter_id,
     requestId: u.request_id,
+    confirmationNumber: u.confirmation_number,
     fileName: u.file_name,
     sizeBytes: Number(u.size_bytes),
     status: u.status as ClientUpload["status"],
@@ -143,6 +151,12 @@ export async function pushPendingClientUploads(limit = 2) {
     console.error(JSON.stringify({ event: "client_upload_claim_failed", code: error.code }));
     return { done: 0, rejected: 0, failed: 0, mock: false };
   }
+  // Numéros de confirmation des dépôts réservés (pour le nom dans Clio).
+  const ids = (data ?? []).map((u) => u.id);
+  const { data: meta } = ids.length
+    ? await admin.from("client_uploads").select("id, confirmation_number").in("id", ids)
+    : { data: [] as { id: string; confirmation_number: string }[] };
+  const numberOf = new Map((meta ?? []).map((m) => [m.id, m.confirmation_number]));
   const scanner = getMalwareScanner();
   let done = 0;
   let rejected = 0;
@@ -175,7 +189,10 @@ export async function pushPendingClientUploads(limit = 2) {
             : null;
     if (refusal || !check.ok) {
       console.error(JSON.stringify({ event: "client_upload_rejected", upload_id: u.id, code: refusal }));
-      await report(u.id, "rejected", { error: refusal ?? "TYPE_NOT_ALLOWED" });
+      const code = refusal ?? "TYPE_NOT_ALLOWED";
+      const { error: rejectError } = await report(u.id, "rejected", { error: code });
+      // La cliente apprend la raison du refus (portail et e-mail) ; un échec d'avis n'annule rien.
+      if (!rejectError) await notifyUploadRejected(u.id, code);
       rejected += 1;
       continue;
     }
@@ -186,15 +203,21 @@ export async function pushPendingClientUploads(limit = 2) {
         matterId,
         previousDocumentId: null,
         // Extension du type RÉEL détecté : jamais celle choisie par le client (.exe, .html…).
-        name: (verdict === "clean" ? "" : NOT_SCANNED_PREFIX) + safeUploadName(u.file_name, check.type),
+        // Numéro de confirmation dans le nom : l'avocat retrouve le dépôt dont le client lui parle.
+        name:
+          (verdict === "clean" ? "" : NOT_SCANNED_PREFIX) +
+          (numberOf.has(u.id) ? `${numberOf.get(u.id)} – ` : "") +
+          safeUploadName(u.file_name, check.type),
         contentType: check.type,
         bytes,
       });
-      await report(u.id, "done", {
+      const { error: doneError } = await report(u.id, "done", {
         clioId: String(clioId),
         sha256: createHash("sha256").update(bytes).digest("hex"),
       });
       done += 1;
+      // Confirmation à la cliente et à l'avocat responsable, une fois le fichier dans Clio.
+      if (!doneError) await notifyUploadReceived(u.id);
     } catch (e) {
       const code =
         e instanceof NoClioMatter ? "NO_CLIO_MATTER" : e instanceof ClioError ? e.code : "UPSTREAM";

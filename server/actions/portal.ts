@@ -128,14 +128,14 @@ const confirmUploadSchema = z.object({ id: z.uuid(), locale: localeSchema });
 export async function confirmUploadAction(input: {
   id: string;
   locale: string;
-}): Promise<{ ok: true } | { ok: false; error: UploadErrorCode }> {
+}): Promise<{ ok: true; number: string | null } | { ok: false; error: UploadErrorCode }> {
   const parsed = confirmUploadSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "INVALID" };
   await requireClientSession(parsed.data.locale);
   const result = await confirmClientUpload(parsed.data.id);
   if (!result.ok) return { ok: false, error: result.code };
   revalidatePath(`/${parsed.data.locale}/portal/documents`);
-  return { ok: true };
+  return { ok: true, number: result.number };
 }
 
 const profileSchema = z.object({

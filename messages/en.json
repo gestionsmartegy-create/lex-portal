@@ -224,6 +224,34 @@
       "cta": "Open the portal",
       "signature": "Lex Canada Law",
       "settings": "You can turn off these emails in your profile."
+    },
+    "upload": {
+      "greeting": "Hello,",
+      "greetingName": "Hello {name},",
+      "signature": "Lex Canada Law",
+      "settings": "You can turn off these emails in your profile.",
+      "accepted": "Accepted files: PDF, JPG, PNG, HEIC or Word (.docx), up to 30 MB per file.",
+      "reasons": {
+        "TYPE_NOT_ALLOWED": "Reason: this file type is not accepted.",
+        "WORD_MACROS": "Reason: the Word document contains macros, which are not accepted for security reasons.",
+        "SIZE_MISMATCH": "Reason: the file arrived incomplete. Please send it again.",
+        "INFECTED": "Reason: the file was blocked by the security scan."
+      },
+      "received": {
+        "subject": "Document received — No. {number} — Lex Canada Law",
+        "body": "Your document was received by the firm. Confirmation number: {number}. Keep this number in case you need to discuss it with your lawyer.",
+        "cta": "View my uploads"
+      },
+      "receivedStaff": {
+        "subject": "New document uploaded by a client — No. {number}",
+        "body": "A client uploaded a document in the portal. It is now in the Clio matter, under confirmation number {number}. For confidentiality, details are only available in the portal and in Clio.",
+        "cta": "Open the matter"
+      },
+      "rejected": {
+        "subject": "Document not accepted — No. {number} — Lex Canada Law",
+        "body": "Your document No. {number} could not be accepted.",
+        "cta": "Upload again"
+      }
     }
   },
   "portal": {
@@ -359,7 +387,7 @@
         "matter": "Matter",
         "chooseMatter": "Choose a matter",
         "file": "File",
-        "hint": "PDF, JPG, PNG, HEIC or Word (.docx), up to 25 MB.",
+        "hint": "PDF, JPG, PNG, HEIC or Word (.docx), up to 30 MB per file.",
         "submit": "Send",
         "cancel": "Cancel",
         "progressLabel": "Upload progress",
@@ -383,14 +411,16 @@
         },
         "errors": {
           "TYPE_NOT_ALLOWED": "This file type is not accepted: PDF, JPG, PNG, HEIC or Word (.docx).",
-          "TOO_LARGE": "The file is larger than 25 MB.",
+          "TOO_LARGE": "The file is larger than 30 MB. Accepted files: PDF, JPG, PNG, HEIC or Word (.docx), up to 30 MB.",
           "NOT_FOUND": "You cannot upload documents to this matter.",
           "INVALID": "This file cannot be sent.",
           "RATE_LIMITED": "You have sent many documents in the last hour. Please try again later.",
           "INCOMPLETE": "The upload was interrupted. Please try again.",
           "FAILED": "The upload failed. Please try again."
         },
-        "sentForRequest": "Document sent: waiting to be forwarded to the firm."
+        "sentForRequest": "Document sent: waiting to be forwarded to the firm.",
+        "number": "No. {number}",
+        "successNumber": "Document sent, confirmation number {number}. You will receive a confirmation once it is forwarded to your lawyer."
       }
     },
     "messages": {
@@ -507,7 +537,10 @@
         "cancelled": "A court date has been cancelled"
       },
       "courtChangeBody": "{kind}: {when}. See the details and your lawyer's instructions.",
-      "contractReminderTitle": "Reminder: a contract is waiting for you"
+      "contractReminderTitle": "Reminder: a contract is waiting for you",
+      "uploadReceivedTitle": "Document received by the firm — No. {number}",
+      "uploadReceivedBody": "Your document was forwarded to your lawyer.",
+      "uploadRejectedTitle": "Document not accepted — No. {number}"
     },
     "search": {
       "label": "Search the portal",

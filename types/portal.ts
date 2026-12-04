@@ -23,6 +23,7 @@ export type ClientUploadView = {
   id: string;
   matterId: string;
   requestId: string | null;
+  confirmationNumber: string;
   fileName: string;
   sizeBytes: number;
   status: "awaiting_file" | "pending" | "done" | "rejected" | "failed";

@@ -84,6 +84,9 @@ export default async function DocumentsPage({
           ) : null}
           {requests.length > 0 ? (
             <SectionCard title={t("requests")}>
+              {uploadable.length > 0 ? (
+                <p className="mb-3 text-xs text-ink-muted">{t("upload.hint")}</p>
+              ) : null}
               <ul className="space-y-3">
                 {requests.map((r) => {
                   const matter = r.matters as unknown as { display_number: string | null } | null;
