@@ -1,7 +1,7 @@
 -- Dépôt de documents par le client vers Clio (ADR 0046).
 begin;
 \ir _fixture.psql
-select plan(47);
+select plan(49);
 
 -- Une demande de document pour John (client 1, dossier 1, accès read_write), par l'équipe.
 select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
@@ -19,6 +19,8 @@ select is((select file_name from public.client_uploads where id = current_settin
   '..passport.pdf', 'nom nettoyé : ni séparateur ni caractère de contrôle');
 select is((select status from public.client_uploads where id = current_setting('tests.up1')::uuid),
   'awaiting_file', 'préparé : en attente du fichier');
+select matches((select confirmation_number from public.client_uploads where id = current_setting('tests.up1')::uuid),
+  '^DEP-[0-9]{4}-[0-9]{6}$', 'numéro de confirmation lisible par le déposant, au format DEP-AAAA-000000');
 select throws_ok($$ select clio_document_id from public.client_uploads $$, '42501', null,
   'client : l''identifiant Clio n''est pas lisible');
 select throws_ok($$ select 1 from private.client_upload_chunks $$, '42501', null,
@@ -27,7 +29,7 @@ select throws_ok($$ select 1 from private.client_upload_chunks $$, '42501', null
 select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
   'a.exe', 'application/x-msdownload', 10) $$, '22023', null, 'type refusé');
 select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
-  'a.pdf', 'application/pdf', 26214401) $$, '22023', null, 'plus de 25 Mo refusé');
+  'a.pdf', 'application/pdf', 31457281) $$, '22023', null, 'plus de 30 Mo refusé');
 select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
   E'\n', 'application/pdf', 10) $$, '22023', null, 'nom vide refusé');
 select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000002', null,
@@ -105,15 +107,18 @@ select set_config('tests.up2', public.client_upload_create('10000000-0000-0000-0
   E'facture‮fdp.exe', 'application/pdf', 6)::text, true);
 select is((select file_name from public.client_uploads where id = current_setting('tests.up2')::uuid),
   'facturefdp.exe', 'caractère d''inversion d''affichage retiré du nom');
+select isnt((select confirmation_number from public.client_uploads where id = current_setting('tests.up2')::uuid),
+  (select confirmation_number from public.client_uploads where id = current_setting('tests.up1')::uuid),
+  'chaque dépôt a son propre numéro');
 select lives_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up2'),
   encode('%PDF-1'::bytea, 'base64')), 'morceau envoyé');
 select throws_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up2'),
   encode('%PDF-2'::bytea, 'base64')), '22023', null, 'morceau déjà envoyé : pas de réécriture');
 select lives_ok(format('select public.client_upload_confirm(%L)', current_setting('tests.up2')), 'confirmé');
 select public.client_upload_create('10000000-0000-0000-0000-000000000001', null, 'gros1.pdf',
-  'application/pdf', 26214400);
+  'application/pdf', 31457280);
 select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
-  'gros2.pdf', 'application/pdf', 26214400) $$, '54000', null, 'plus de 50 Mo en transit : refusé');
+  'gros2.pdf', 'application/pdf', 31457280) $$, '54000', null, 'plus de 60 Mo en transit : refusé');
 select set_config('tests.up4', public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
   'vieux.pdf', 'application/pdf', 6)::text, true);
 select lives_ok(format('select public.client_upload_put_chunk(%L, 0, %L)', current_setting('tests.up4'),

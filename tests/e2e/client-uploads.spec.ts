@@ -53,15 +53,21 @@ test("client : dépôt d'un document, refus d'un exécutable renommé", async ({
     });
     await expectAccessible(page);
     await request.getByRole("button", { name: "Envoyer" }).click();
-    await expect(page.getByText("Document envoyé. Il sera transmis à votre avocat.")).toBeVisible({
-      timeout: 15_000,
-    });
+    // Numéro de confirmation affiché tout de suite.
+    const success = page.getByText(/Document envoyé, n° de confirmation DEP-\d{4}-\d{6}/);
+    await expect(success).toBeVisible({ timeout: 15_000 });
+    const number = (await success.innerText()).match(/DEP-\d{4}-\d{6}/)![0];
 
     // « Mes dépôts » : le document est en attente (Clio simulé en local).
     await page.goto("/fr/portal/documents?tab=uploads");
     const row = page.getByRole("listitem").filter({ hasText: "passeport.pdf" });
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(row.getByText("En attente de transmission")).toBeVisible();
+    await expect(row.getByText(`N° ${number}`, { exact: false })).toBeVisible();
+    // Consignes visibles avant d'ouvrir le formulaire.
+    await expect(
+      page.getByText("PDF, JPG, PNG, HEIC ou Word (.docx), 30 Mo au plus par fichier.").first(),
+    ).toBeVisible();
 
     // Exécutable renommé : refusé avant tout envoi.
     // Un seul dossier ouvert au dépôt (l'autre est en lecture seule) : pas de choix à faire.

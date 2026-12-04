@@ -110,14 +110,14 @@ isOneToOne: false
                   ]
                 },"client_uploads": {
                   Row: {
-                    "attempts": number,"clio_document_id": string | null,"created_at": string,"declared_type": string,"deposited_at": string | null,"file_name": string,"id": string,"last_error": string | null,"matter_id": string,"next_attempt_at": string,"request_id": string | null,"scan_status": string,"sha256": string | null,"size_bytes": number,"status": string,"updated_at": string,"uploaded_by": string
+                    "attempts": number,"clio_document_id": string | null,"confirmation_number": string,"created_at": string,"declared_type": string,"deposited_at": string | null,"file_name": string,"id": string,"last_error": string | null,"matter_id": string,"next_attempt_at": string,"request_id": string | null,"scan_status": string,"sha256": string | null,"size_bytes": number,"status": string,"updated_at": string,"uploaded_by": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"clio_document_id"?: string | null,"created_at"?: string,"declared_type": string,"deposited_at"?: string | null,"file_name": string,"id"?: string,"last_error"?: string | null,"matter_id": string,"next_attempt_at"?: string,"request_id"?: string | null,"scan_status"?: string,"sha256"?: string | null,"size_bytes": number,"status"?: string,"updated_at"?: string,"uploaded_by": string
+                    "attempts"?: number,"clio_document_id"?: string | null,"confirmation_number"?: string,"created_at"?: string,"declared_type": string,"deposited_at"?: string | null,"file_name": string,"id"?: string,"last_error"?: string | null,"matter_id": string,"next_attempt_at"?: string,"request_id"?: string | null,"scan_status"?: string,"sha256"?: string | null,"size_bytes": number,"status"?: string,"updated_at"?: string,"uploaded_by": string
                   }
                   Update: {
-                    "attempts"?: number,"clio_document_id"?: string | null,"created_at"?: string,"declared_type"?: string,"deposited_at"?: string | null,"file_name"?: string,"id"?: string,"last_error"?: string | null,"matter_id"?: string,"next_attempt_at"?: string,"request_id"?: string | null,"scan_status"?: string,"sha256"?: string | null,"size_bytes"?: number,"status"?: string,"updated_at"?: string,"uploaded_by"?: string
+                    "attempts"?: number,"clio_document_id"?: string | null,"confirmation_number"?: string,"created_at"?: string,"declared_type"?: string,"deposited_at"?: string | null,"file_name"?: string,"id"?: string,"last_error"?: string | null,"matter_id"?: string,"next_attempt_at"?: string,"request_id"?: string | null,"scan_status"?: string,"sha256"?: string | null,"size_bytes"?: number,"status"?: string,"updated_at"?: string,"uploaded_by"?: string
                   }
                   Relationships: [
                     {

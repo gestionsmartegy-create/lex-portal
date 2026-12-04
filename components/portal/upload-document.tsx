@@ -24,7 +24,7 @@ type PrepareAction = (input: {
 type ConfirmAction = (input: {
   id: string;
   locale: string;
-}) => Promise<{ ok: true } | { ok: false; error: ActionError }>;
+}) => Promise<{ ok: true; number: string | null } | { ok: false; error: ActionError }>;
 
 type ErrorCode =
   "TYPE_NOT_ALLOWED" | "TOO_LARGE" | "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "INCOMPLETE" | "FAILED";
@@ -57,13 +57,14 @@ export function UploadDocument({
   const [open, setOpen] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
-  const [sent, setSent] = useState(false);
+  /** Envoi réussi : numéro de confirmation (ou chaîne vide s'il n'a pas pu être lu). */
+  const [sent, setSent] = useState<string | null>(null);
   const single = matters.length === 1 ? matters[0] : undefined;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setSent(false);
+    setSent(null);
     const data = new FormData(event.currentTarget);
     const file = data.get("file");
     const matterId = single?.id ?? String(data.get("matterId") ?? "");
@@ -97,7 +98,7 @@ export function UploadDocument({
       }
       const confirmed = await confirmAction({ id: prepared.id, locale });
       if (!confirmed.ok) return setError(confirmed.error);
-      setSent(true);
+      setSent(confirmed.number ?? "");
       form.current?.reset();
       setOpen(false);
       router.refresh();
@@ -111,7 +112,10 @@ export function UploadDocument({
   const busy = progress !== null;
   return (
     <div className="space-y-3">
-      <FormAlert message={sent ? t("success") : undefined} tone="info" />
+      <FormAlert
+        message={sent === null ? undefined : sent ? t("successNumber", { number: sent }) : t("success")}
+        tone="info"
+      />
       {!open ? (
         <Button
           type="button"
@@ -120,12 +124,14 @@ export function UploadDocument({
           className={compact ? "h-9 px-3" : undefined}
           onClick={() => {
             setOpen(true);
-            setSent(false);
+            setSent(null);
           }}
         >
           <Upload aria-hidden className="size-4" /> {compact ? t("forRequest") : t("open")}
         </Button>
-      ) : (
+      ) : null}
+      {!open && !compact ? <p className="text-xs text-ink-muted">{t("hint")}</p> : null}
+      {!open ? null : (
         <form
           ref={form}
           onSubmit={submit}
