@@ -53,10 +53,16 @@ test("client : dépôt d'un document, refus d'un exécutable renommé", async ({
     });
     await expectAccessible(page);
     await request.getByRole("button", { name: "Envoyer" }).click();
-    // Numéro de confirmation affiché tout de suite.
+    // Numéro de confirmation affiché DURABLEMENT : la page bascule sur « Mes dépôts » (la demande
+    // d'origine peut passer à « Reçu » et disparaître juste après l'envoi).
+    await page.waitForURL(/tab=uploads&sent=DEP-\d{4}-\d{6}/, { timeout: 15_000 });
     const success = page.getByText(/Document envoyé, n° de confirmation DEP-\d{4}-\d{6}/);
     await expect(success).toBeVisible({ timeout: 15_000 });
     const number = (await success.innerText()).match(/DEP-\d{4}-\d{6}/)![0];
+    // La demande passe à « Reçu » (comme en production) : le numéro reste affiché.
+    await admin.from("document_requests").update({ status: "fulfilled" }).eq("matter_id", matter!.id);
+    await page.reload();
+    await expect(success).toBeVisible();
 
     // « Mes dépôts » : le document est en attente (Clio simulé en local).
     await page.goto("/fr/portal/documents?tab=uploads");
@@ -92,6 +98,21 @@ test("client : dépôt d'un document, refus d'un exécutable renommé", async ({
       data: Buffer.from("x"),
     });
     expect(foreign.status()).toBe(404);
+
+    // Côté cabinet : historique des dépôts dans l'onglet Documents du dossier, avec le numéro.
+    const staffPage = await context.newPage();
+    await staffPage.goto(`/fr/admin/matters/${matter!.id}?tab=documents`);
+    await expect(staffPage.getByRole("heading", { name: "Documents déposés par le client" })).toBeVisible({
+      timeout: 15_000,
+    });
+    const staffRow = staffPage.getByRole("listitem").filter({ hasText: number });
+    await expect(staffRow).toContainText("passeport.pdf");
+    await expect(staffRow.getByText("En attente de Clio")).toBeVisible();
+    await expectAccessible(staffPage);
+    await staffPage.screenshot({
+      path: `.tmp/qa/staff-uploads-${testInfo.project.name}.png`,
+      fullPage: true,
+    });
   } finally {
     await clientContext.close();
     await admin.from("client_uploads").delete().eq("matter_id", matter!.id);

@@ -400,14 +400,16 @@
           "pending": "En attente de transmission",
           "done": "Transmis au cabinet",
           "rejected": "Refusé",
-          "failed": "Non transmis"
+          "failed": "Non transmis",
+          "expired": "Envoi interrompu"
         },
         "reason": {
           "TYPE_NOT_ALLOWED": "Type de fichier non accepté.",
           "WORD_MACROS": "Document Word contenant des macros : non accepté.",
           "SIZE_MISMATCH": "Fichier incomplet : envoyez-le de nouveau.",
           "INFECTED": "Fichier bloqué par l'analyse de sécurité.",
-          "failed": "Le document n'a pas pu être transmis. Envoyez-le de nouveau ou communiquez avec votre avocat."
+          "failed": "Le document n'a pas pu être transmis. Envoyez-le de nouveau ou communiquez avec votre avocat.",
+          "expired": "L'envoi n'a pas été terminé. Déposez le document de nouveau."
         },
         "errors": {
           "TYPE_NOT_ALLOWED": "Ce type de fichier n'est pas accepté : PDF, JPG, PNG, HEIC ou Word (.docx).",
@@ -1090,7 +1092,7 @@
       "fieldInternal": "Interne au cabinet",
       "saveFields": "Enregistrer les informations",
       "requests": "Documents demandés au client",
-      "requestsHelp": "Le client est averti dans le portail. En attendant le dépôt en ligne, il transmet le document par message ou par courriel ; marquez-le reçu ici.",
+      "requestsHelp": "Le client est averti dans le portail et peut déposer le document en ligne ; la demande passe à « Reçu » dès que le fichier est dans Clio. Vous pouvez aussi la marquer reçue vous-même.",
       "noRequests": "Aucun document demandé pour l'instant.",
       "noClientForRequest": "Aucun client n'a encore accès à ce dossier : donnez-lui l'accès avant de demander des documents.",
       "requestClient": "Client",
@@ -1288,7 +1290,27 @@
       "office": "Bureau",
       "noOffice": "Aucun bureau",
       "saveOffice": "Enregistrer le bureau",
-      "officeHelp": "Le bureau fixe le fuseau horaire et le calendrier du dossier. Il ne change pas qui peut voir le dossier."
+      "officeHelp": "Le bureau fixe le fuseau horaire et le calendrier du dossier. Il ne change pas qui peut voir le dossier.",
+      "clientUploads": {
+        "title": "Documents déposés par le client",
+        "help": "Historique complet des dépôts faits dans le portail, avec leur numéro de confirmation et leur emplacement dans Clio. Les fichiers eux-mêmes sont dans le dossier Clio.",
+        "none": "Aucun document déposé par le client pour l'instant.",
+        "number": "N° {number}",
+        "forRequest": "En réponse à : {title}",
+        "inClio": "Dans Clio : {name}",
+        "openInClio": "Ouvrir le dossier dans Clio",
+        "failed": "Non transmis à Clio après plusieurs essais.",
+        "noClioMatter": "Non transmis : ce dossier n'est pas lié à un dossier Clio.",
+        "expired": "Envoi interrompu par le client (fichier jamais reçu).",
+        "status": {
+          "awaiting_file": "Envoi en cours",
+          "pending": "En attente de Clio",
+          "done": "Dans Clio",
+          "rejected": "Refusé",
+          "failed": "Non transmis",
+          "expired": "Envoi interrompu"
+        }
+      }
     },
     "opening": {
       "title": "Mettre en place un dossier",

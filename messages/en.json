@@ -400,14 +400,16 @@
           "pending": "Waiting to be forwarded",
           "done": "Forwarded to the firm",
           "rejected": "Rejected",
-          "failed": "Not forwarded"
+          "failed": "Not forwarded",
+          "expired": "Upload interrupted"
         },
         "reason": {
           "TYPE_NOT_ALLOWED": "File type not accepted.",
           "WORD_MACROS": "Word document containing macros: not accepted.",
           "SIZE_MISMATCH": "Incomplete file: please send it again.",
           "INFECTED": "File blocked by the security scan.",
-          "failed": "The document could not be forwarded. Send it again or contact your lawyer."
+          "failed": "The document could not be forwarded. Send it again or contact your lawyer.",
+          "expired": "The upload was not completed. Please upload the document again."
         },
         "errors": {
           "TYPE_NOT_ALLOWED": "This file type is not accepted: PDF, JPG, PNG, HEIC or Word (.docx).",
@@ -1090,7 +1092,7 @@
       "fieldInternal": "Internal to the firm",
       "saveFields": "Save the details",
       "requests": "Documents requested from the client",
-      "requestsHelp": "The client is notified in the portal. Until online upload is available, the client sends the document by message or email; mark it as received here.",
+      "requestsHelp": "The client is notified in the portal and can upload the document online; the request switches to “Received” as soon as the file is in Clio. You can also mark it received yourself.",
       "noRequests": "No document requested yet.",
       "noClientForRequest": "No client has access to this matter yet: grant access before requesting documents.",
       "requestClient": "Client",
@@ -1288,7 +1290,27 @@
       "office": "Office",
       "noOffice": "No office",
       "saveOffice": "Save the office",
-      "officeHelp": "The office sets the matter's time zone and calendar. It does not change who can see the matter."
+      "officeHelp": "The office sets the matter's time zone and calendar. It does not change who can see the matter.",
+      "clientUploads": {
+        "title": "Documents uploaded by the client",
+        "help": "Full history of uploads made in the portal, with their confirmation number and location in Clio. The files themselves are in the Clio matter.",
+        "none": "No documents uploaded by the client yet.",
+        "number": "No. {number}",
+        "forRequest": "In response to: {title}",
+        "inClio": "In Clio: {name}",
+        "openInClio": "Open the matter in Clio",
+        "failed": "Not forwarded to Clio after several attempts.",
+        "noClioMatter": "Not forwarded: this matter is not linked to a Clio matter.",
+        "expired": "Upload interrupted by the client (file never received).",
+        "status": {
+          "awaiting_file": "Uploading",
+          "pending": "Waiting for Clio",
+          "done": "In Clio",
+          "rejected": "Rejected",
+          "failed": "Not forwarded",
+          "expired": "Upload interrupted"
+        }
+      }
     },
     "opening": {
       "title": "Set up a matter",

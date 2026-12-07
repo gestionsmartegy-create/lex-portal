@@ -27,6 +27,11 @@ export default async function DocumentsPage({
   await requireClientSession(locale, `/${locale}/portal/documents`);
   const sp = await searchParams;
   const tab = TABS.find((x) => x === sp.tab) ?? "shared";
+  // Retour d'un envoi réussi : numéro de confirmation affiché durablement (format contrôlé).
+  const rawSent = typeof sp.sent === "string" ? sp.sent : null;
+  const sentNumber = rawSent && /^DEP-\d{4}-\d{6,}$/.test(rawSent) ? rawSent : null;
+  // Message générique seulement pour « sent=1 » : une autre valeur n'affiche rien (pas de faux succès).
+  const sent = sentNumber !== null || rawSent === "1";
   const [t, documents, requests, signatures, uploadable, uploads] = await Promise.all([
     getTranslations("portal.documents"),
     listDocuments({ tab }),
@@ -140,6 +145,14 @@ export default async function DocumentsPage({
       />
       {tab === "uploads" ? (
         <SectionCard>
+          {sent ? (
+            <div
+              role="status"
+              className="mb-4 rounded-[2px] border border-gold/40 bg-cream p-3 text-sm text-marine"
+            >
+              {sentNumber ? t("upload.successNumber", { number: sentNumber }) : t("upload.success")}
+            </div>
+          ) : null}
           <div className="mb-4">
             {uploadable.length > 0 ? (
               <UploadDocument {...uploadProps} matters={uploadable} />

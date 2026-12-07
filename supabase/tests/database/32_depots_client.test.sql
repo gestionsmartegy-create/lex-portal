@@ -1,7 +1,7 @@
 -- Dépôt de documents par le client vers Clio (ADR 0046).
 begin;
 \ir _fixture.psql
-select plan(49);
+select plan(55);
 
 -- Une demande de document pour John (client 1, dossier 1, accès read_write), par l'équipe.
 select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
@@ -158,6 +158,29 @@ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
   'application/pdf', 10) from generate_series(1, 18) g;
 select throws_ok($$ select public.client_upload_create('10000000-0000-0000-0000-000000000001', null,
   'trop.pdf', 'application/pdf', 10) $$, '54000', null, 'vingt-et-unième dépôt dans l''heure : refusé');
+select tests.clear_authentication();
+
+-- Historique côté cabinet (emplacement Clio) : équipe et admin seulement ; le client ne voit pas Clio.
+update public.client_uploads set clio_file_name = 'NON ANALYSÉ – x.pdf' where id = current_setting('tests.up1')::uuid;
+select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
+select is((select clio_document_id || '|' || clio_file_name from public.staff_client_uploads('10000000-0000-0000-0000-000000000001')
+            where id = current_setting('tests.up1')::uuid), '4242|NON ANALYSÉ – x.pdf', 'équipe : historique avec l''emplacement Clio');
+select ok((select count(*) from public.staff_client_uploads('10000000-0000-0000-0000-000000000001')) >= 3,
+  'équipe : historique complet (transmis, refusés, expirés)');
+select tests.clear_authentication();
+select tests.authenticate_as('00000000-0000-0000-0000-00000000000c', 'aal1', 'oauth');
+select throws_ok($$ select * from public.staff_client_uploads('10000000-0000-0000-0000-000000000001') $$, 'P0002', null,
+  'hors équipe : introuvable');
+select tests.clear_authentication();
+select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal2');
+select throws_ok($$ select * from public.staff_client_uploads('10000000-0000-0000-0000-000000000001') $$, 'P0002', null,
+  'équipe sans connexion Microsoft : introuvable');
+select tests.clear_authentication();
+select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal2');
+select throws_ok($$ select * from public.staff_client_uploads('10000000-0000-0000-0000-000000000001') $$, 'P0002', null,
+  'client : pas d''accès à l''historique du cabinet');
+select throws_ok($$ select clio_file_name from public.client_uploads $$, '42501', null,
+  'client : le nom Clio n''est pas lisible');
 select tests.clear_authentication();
 
 select * from finish();

@@ -26,7 +26,7 @@ export type ClientUploadView = {
   confirmationNumber: string;
   fileName: string;
   sizeBytes: number;
-  status: "awaiting_file" | "pending" | "done" | "rejected" | "failed";
+  status: "awaiting_file" | "pending" | "done" | "rejected" | "failed" | "expired";
   lastError: string | null;
   createdAt: string;
   depositedAt: string | null;
@@ -85,4 +85,20 @@ export type AuditEventRow = {
   resource_id: string | null;
   matter_id: string | null;
   metadata: Record<string, unknown>;
+};
+
+/** Dépôt d'un client vu par le cabinet (ADR 0046) : avec l'emplacement dans Clio. */
+export type StaffClientUpload = {
+  id: string;
+  confirmationNumber: string;
+  fileName: string;
+  sizeBytes: number;
+  status: ClientUploadView["status"];
+  lastError: string | null;
+  createdAt: string;
+  depositedAt: string | null;
+  clioDocumentId: string | null;
+  clioFileName: string | null;
+  uploaderName: string | null;
+  requestTitle: string | null;
 };
