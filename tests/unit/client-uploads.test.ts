@@ -10,7 +10,9 @@ const upload = vi.fn();
 let isMock = false;
 vi.mock("@/server/auth/session", () => ({ getUser: vi.fn(async () => ({ id: "u-1" })) }));
 /** Lecture du numéro de confirmation : `.select().in()` (service) ou `.select().eq().maybeSingle()` (session). */
+const clioNames: unknown[] = [];
 const numbers = () => ({
+  update: (row: unknown) => ({ eq: async () => (clioNames.push(row), { error: null }) }),
   select: () => ({
     in: async () => ({ data: [{ id: ID, confirmation_number: "DEP-2026-000042" }], error: null }),
     eq: () => ({
@@ -39,9 +41,15 @@ vi.mock("@/server/services/access-control", () => ({
   canWriteMatter: vi.fn(async () => true),
 }));
 vi.mock("@/server/services/matter", () => ({ listMatters: vi.fn(async () => []) }));
+vi.mock("@/server/services/matter-tracking", () => ({ assertStaffMatterAccess: vi.fn(async () => true) }));
 
-const { confirmClientUpload, prepareClientUpload, pushPendingClientUploads, NOT_SCANNED_PREFIX } =
-  await import("@/server/services/client-uploads");
+const {
+  confirmClientUpload,
+  listStaffClientUploads,
+  prepareClientUpload,
+  pushPendingClientUploads,
+  NOT_SCANNED_PREFIX,
+} = await import("@/server/services/client-uploads");
 const ID = "5b0c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d";
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 const claimed = (over: Record<string, unknown> = {}) => ({
@@ -84,6 +92,9 @@ describe("transmission des dépôts à Clio", () => {
     expect(outcome()).toMatchObject({ p_id: ID, p_outcome: "done", p_clio_id: "987" });
     expect(outcome().p_sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(notifyUploadReceived).toHaveBeenCalledWith(ID);
+    expect(clioNames.at(-1)).toEqual({
+      clio_file_name: `${NOT_SCANNED_PREFIX}DEP-2026-000042 – passeport.pdf`,
+    });
     expect(notifyUploadRejected).not.toHaveBeenCalled();
   });
 
@@ -172,5 +183,36 @@ describe("nom envoyé à Clio", () => {
     expect(upload).toHaveBeenCalledWith(
       expect.objectContaining({ name: `${NOT_SCANNED_PREFIX}DEP-2026-000042 – facture.pdf` }),
     );
+  });
+});
+
+describe("historique côté cabinet", () => {
+  it("emplacement Clio et déposant ; dossier refusé par la base : liste vide", async () => {
+    serverRpc.mockResolvedValueOnce({
+      data: [
+        {
+          id: ID,
+          confirmation_number: "DEP-2026-000042",
+          file_name: "passeport.pdf",
+          declared_type: "application/pdf",
+          size_bytes: 12,
+          status: "done",
+          last_error: null,
+          created_at: "2026-12-07T15:00:00Z",
+          deposited_at: "2026-12-07T15:00:05Z",
+          clio_document_id: "987",
+          clio_file_name: "NON ANALYSÉ – DEP-2026-000042 – passeport.pdf",
+          uploader_name: "Ann Client",
+          request_title: "Passeport",
+        },
+      ],
+      error: null,
+    });
+    const rows = await listStaffClientUploads(ID);
+    expect(serverRpc).toHaveBeenCalledWith("staff_client_uploads", { p_matter: ID });
+    expect(rows[0]).toMatchObject({ clioDocumentId: "987", uploaderName: "Ann Client", status: "done" });
+    serverRpc.mockResolvedValueOnce({ data: null, error: { code: "P0002" } });
+    expect(await listStaffClientUploads(ID)).toEqual([]);
+    expect(await listStaffClientUploads("pas-un-uuid")).toEqual([]);
   });
 });

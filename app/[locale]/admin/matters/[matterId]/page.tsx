@@ -50,6 +50,19 @@ import { deliverableStatuses, getMatterWorkspace } from "@/server/services/matte
 import { getMatterTagIds, listTags } from "@/server/services/matter-tags";
 import { listOffices } from "@/server/services/offices";
 import { CourtTab } from "./court-tab";
+import { ClientUploadsHistory } from "@/components/admin/client-uploads-history";
+import { createSupabaseServerClient } from "@/server/db/server-client";
+import { serverEnv } from "@/server/env";
+import { listStaffClientUploads } from "@/server/services/client-uploads";
+
+/** Lien vers le dossier Clio (même construction que « Signer dans Clio », ADR 0045). */
+async function clioMatterUrlFor(matterId: string): Promise<string | null> {
+  const { data } = await (await createSupabaseServerClient()).rpc("matter_clio_id", { p_matter: matterId });
+  const clioId = data as string | null;
+  return serverEnv().INTEGRATION_MODE_CLIO === "live" && clioId && /^\d{1,15}$/.test(clioId)
+    ? `https://ca.app.clio.com/nc/#/matters/${clioId}`
+    : null;
+}
 import { ContractList } from "@/components/admin/contract-list";
 import { listContracts } from "@/server/services/contracts";
 import { matterOfficeAction } from "@/server/actions/offices";
@@ -808,6 +821,14 @@ export default async function MatterWorkspacePage({
 
       {tab === "documents" ? (
         <div className="grid gap-6 lg:grid-cols-5">
+          <SectionCard title={tw("clientUploads.title")} className="lg:col-span-5">
+            <p className="mb-4 text-sm text-ink-muted">{tw("clientUploads.help")}</p>
+            <ClientUploadsHistory
+              uploads={await listStaffClientUploads(matter.id)}
+              clioMatterUrl={await clioMatterUrlFor(matter.id)}
+              locale={locale}
+            />
+          </SectionCard>
           <div className="lg:col-span-3">
             <SectionCard title={t("requests")}>
               <p className="mb-4 text-sm text-ink-muted">{t("requestsHelp")}</p>

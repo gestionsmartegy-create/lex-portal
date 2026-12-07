@@ -82,6 +82,7 @@ const UPLOAD_TONE: Record<ClientUploadView["status"], StatusTone> = {
   done: "completed",
   rejected: "urgent",
   failed: "warning",
+  expired: "warning",
 };
 const UPLOAD_REASONS = new Set(["TYPE_NOT_ALLOWED", "WORD_MACROS", "SIZE_MISMATCH", "INFECTED"]);
 
@@ -98,7 +99,9 @@ export function UploadList({ uploads }: { uploads: ClientUploadView[] }) {
             ? t(`reason.${u.lastError && UPLOAD_REASONS.has(u.lastError) ? u.lastError : "TYPE_NOT_ALLOWED"}`)
             : u.status === "failed"
               ? t("reason.failed")
-              : null;
+              : u.status === "expired"
+                ? t("reason.expired")
+                : null;
         return (
           <li key={u.id} className="flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
             <FileText aria-hidden className="size-5 shrink-0 text-gold-ink" />

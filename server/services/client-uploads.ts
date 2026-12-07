@@ -10,8 +10,9 @@ import { getClioDocumentsGateway, getMalwareScanner } from "@/server/providers";
 import { ClioError } from "@/server/providers/clio/gateway";
 import { assertMatterAccess, canWriteMatter } from "@/server/services/access-control";
 import { listMatters } from "@/server/services/matter";
+import { assertStaffMatterAccess } from "@/server/services/matter-tracking";
 import { notifyUploadReceived, notifyUploadRejected } from "@/server/services/upload-notifier";
-import type { ClientUploadView } from "@/types/portal";
+import type { ClientUploadView, StaffClientUpload } from "@/types/portal";
 
 /**
  * Dépôt de documents par le client, transmis à Clio Documents (ADR 0046).
@@ -90,7 +91,10 @@ export async function confirmClientUpload(id: string): Promise<Result<{ number: 
 
 export type ClientUpload = ClientUploadView;
 
-/** Dépôts du client connecté (RLS : les siens, sur un dossier encore autorisé), hors préparations expirées. */
+/**
+ * Historique des dépôts du client connecté (RLS : les siens, sur un dossier encore autorisé), y compris
+ * les envois interrompus : rien ne disparaît de la liste.
+ */
 export async function listClientUploads(): Promise<ClientUpload[]> {
   const user = await getUser();
   if (!user) return [];
@@ -100,7 +104,6 @@ export async function listClientUploads(): Promise<ClientUpload[]> {
     .select(
       "id, matter_id, request_id, confirmation_number, file_name, size_bytes, status, last_error, created_at, deposited_at, matters(display_number)",
     )
-    .neq("status", "expired")
     .order("created_at", { ascending: false })
     .limit(50);
   return (data ?? []).map((u) => ({
@@ -125,6 +128,35 @@ export async function listUploadableMatters(): Promise<{ id: string; label: stri
   return matters
     .filter((_, i) => writable[i])
     .map((m) => ({ id: m.id, label: [m.display_number, m.title].filter(Boolean).join(" — ") }));
+}
+
+export type { StaffClientUpload };
+
+/**
+ * Historique des dépôts d'un dossier pour le cabinet, avec l'emplacement dans Clio. La fonction de base
+ * revérifie l'équipe du dossier ou firm_admin (même « introuvable » sinon).
+ */
+export async function listStaffClientUploads(matterId: string): Promise<StaffClientUpload[]> {
+  if (!uploadId.safeParse(matterId).success) return [];
+  // Accès au dossier vérifié ici aussi (AGENTS.md §2.4) ; la fonction de base revérifie.
+  if (!(await assertStaffMatterAccess(matterId))) return [];
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("staff_client_uploads", { p_matter: matterId });
+  if (error) return [];
+  return (data ?? []).map((u) => ({
+    id: u.id,
+    confirmationNumber: u.confirmation_number,
+    fileName: u.file_name,
+    sizeBytes: Number(u.size_bytes),
+    status: u.status as ClientUploadView["status"],
+    lastError: u.last_error,
+    createdAt: u.created_at,
+    depositedAt: u.deposited_at,
+    clioDocumentId: u.clio_document_id,
+    clioFileName: u.clio_file_name,
+    uploaderName: u.uploader_name,
+    requestTitle: u.request_title,
+  }));
 }
 
 /** Traitement immédiat, après la réponse (comme le dépôt des contrats, ADR 0045). */
@@ -199,15 +231,16 @@ export async function pushPendingClientUploads(limit = 2) {
     try {
       const matterId = /^\d{1,15}$/.test(u.clio_matter_id ?? "") ? Number(u.clio_matter_id) : null;
       if (!matterId) throw new NoClioMatter();
+      // Extension du type RÉEL détecté : jamais celle choisie par le client (.exe, .html…).
+      // Numéro de confirmation dans le nom : l'avocat retrouve le dépôt dont le client lui parle.
+      const clioName =
+        (verdict === "clean" ? "" : NOT_SCANNED_PREFIX) +
+        (numberOf.has(u.id) ? `${numberOf.get(u.id)} – ` : "") +
+        safeUploadName(u.file_name, check.type);
       const clioId = await gateway.uploadDocument({
         matterId,
         previousDocumentId: null,
-        // Extension du type RÉEL détecté : jamais celle choisie par le client (.exe, .html…).
-        // Numéro de confirmation dans le nom : l'avocat retrouve le dépôt dont le client lui parle.
-        name:
-          (verdict === "clean" ? "" : NOT_SCANNED_PREFIX) +
-          (numberOf.has(u.id) ? `${numberOf.get(u.id)} – ` : "") +
-          safeUploadName(u.file_name, check.type),
+        name: clioName,
         contentType: check.type,
         bytes,
       });
@@ -216,6 +249,22 @@ export async function pushPendingClientUploads(limit = 2) {
         sha256: createHash("sha256").update(bytes).digest("hex"),
       });
       done += 1;
+      // Emplacement dans Clio, pour l'historique du cabinet (jamais lisible par le client).
+      if (!doneError) {
+        const { error: nameError } = await admin
+          .from("client_uploads")
+          .update({ clio_file_name: clioName.slice(0, 300) })
+          .eq("id", u.id);
+        // Identifiants seulement (AGENTS.md §5).
+        if (nameError)
+          console.error(
+            JSON.stringify({
+              event: "client_upload_clio_name_failed",
+              upload_id: u.id,
+              code: nameError.code,
+            }),
+          );
+      }
       // Confirmation à la cliente et à l'avocat responsable, une fois le fichier dans Clio.
       if (!doneError) await notifyUploadReceived(u.id);
     } catch (e) {

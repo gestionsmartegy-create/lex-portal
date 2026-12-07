@@ -56,3 +56,12 @@
 | Volume d'e-mails | Au plus un e-mail de dépôt par avocat toutes les 15 minutes (les dépôts suivants sont dans Clio), et une seule notification par dépôt pour la cliente, même si deux passages enregistrent le résultat. |
 | Numéro | La séquence est commune au portail : deux numéros reçus par un même client laissent deviner le nombre de dépôts reçus par le cabinet entre les deux. Aucune donnée d'un autre client n'est exposée. Point signalé au responsable technique. |
 
+## Historique (2026-12-07, migration `20261207120000_client_upload_history.sql`)
+Retour de l'avocat en préprod : il ne voyait ni les dépôts ni leur numéro dans le portail, et côté client le numéro disparaissait (la demande passait à « Reçu » en quelques secondes, emportant le message).
+| Sujet | Décision |
+|---|---|
+| Cabinet | Onglet Documents du dossier : bloc « Documents déposés par le client », **historique complet** (200 derniers). Chaque ligne affiche le numéro, le fichier, le déposant, la date, la demande d'origine, l'état et l'emplacement dans Clio (nom exact du fichier rangé), avec le bouton « Ouvrir le dossier dans Clio ». Le bouton ouvre le dossier et non le document, car le format d'un lien vers un document n'est pas confirmé (AGENTS.md §2.6). Données lues par `staff_client_uploads(dossier)` (`security definer`, équipe du dossier ou `firm_admin`, sinon « introuvable »). |
+| Emplacement Clio | `client_uploads.clio_file_name`, écrit par le traitement (`service_role`) après le dépôt. Il n'est pas lisible par les rôles de l'API : le client ne voit pas Clio. |
+| Client | « Mes dépôts » garde **tout** l'historique, y compris les envois interrompus (« Envoi interrompu, déposez de nouveau »). Après un envoi, la page bascule sur « Mes dépôts » avec un message durable « Document envoyé, n° de confirmation DEP-… » (paramètre `sent`, format vérifié). |
+| Rétention | Les lignes de dépôt ne sont jamais effacées (seuls les morceaux du fichier le sont). |
+
