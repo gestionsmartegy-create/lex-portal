@@ -655,7 +655,8 @@
       "read": "Read only",
       "readWrite": "Read and write (messages, uploads)",
       "submit": "Send invitation",
-      "sent": "Invitation sent."
+      "sent": "Invitation sent.",
+      "client": "Client: {name}"
     },
     "staff": {
       "title": "Add a staff member",
@@ -827,7 +828,7 @@
       "open": "Open the matter",
       "openNew": "Set up a matter",
       "filters": {
-        "q": "Search (title or number)",
+        "q": "Search (title, number or client)",
         "tag": "Tag",
         "type": "Matter type",
         "lawyer": "Lawyer",
@@ -875,7 +876,8 @@
         "viewInvalid": "Please give the view a name.",
         "viewFailed": "The view could not be saved.",
         "viewRemoveFailed": "The view could not be removed."
-      }
+      },
+      "client": "Client: {name}"
     },
     "audit": {
       "title": "Audit log",

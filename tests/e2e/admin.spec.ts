@@ -86,16 +86,22 @@ test.describe("espace cabinet", () => {
     const email = `invite.${Date.now()}@example.com`;
     try {
       await page.goto("/en/admin/invitations");
+      // Chaque dossier proposé montre le nom de son client (repris de Clio).
+      await expect(page.getByText("Client: John Doe").first()).toBeVisible();
       await page.getByLabel("Email address").fill(email);
+      await page.getByLabel("First name").fill("Invitée");
+      await page.getByLabel("Last name").fill("Essai");
       await page.getByRole("checkbox").first().check();
       await page.getByRole("button", { name: "Send invitation" }).click();
       await expect(page.getByText("Invitation sent.")).toBeVisible();
       const mail = await waitForEmail(email, "invitation");
       expect(mail.html).toContain("/invite/");
 
-      // Sans rechargement : la liste « Invitations envoyées » montre aussitôt la nouvelle invitation.
+      // Sans rechargement : la liste « Invitations envoyées » montre aussitôt la nouvelle invitation,
+      // avec le nom de la personne invitée au-dessus de son adresse.
       const row = page.getByRole("listitem").filter({ hasText: email });
       await expect(row).toBeVisible();
+      await expect(row.getByText("Invitée Essai")).toBeVisible();
       await row.getByRole("button", { name: "Revoke" }).click();
       await expect(page.getByText("The invitation was revoked.")).toBeVisible();
     } finally {
@@ -145,6 +151,11 @@ test.describe("espace cabinet", () => {
       await expect(page.getByText("1 matter and no invoice imported.")).toBeVisible();
       await page.goto("/en/admin/matters");
       await expect(page.getByText("Shareholder Agreement")).toBeVisible();
+      // Nom du client repris de Clio, affiché sur la ligne du dossier.
+      await expect(page.getByText("Client: Northwind Demo Inc.")).toBeVisible();
+      await page.getByLabel("Search (title, number or client)").fill("northwind");
+      await page.getByRole("button", { name: "Filter" }).click();
+      await expect(page.getByText("1 matter", { exact: true })).toBeVisible();
     } finally {
       const admin = serviceClient();
       await admin.from("matters").delete().eq("clio_matter_id", "7700002");

@@ -328,7 +328,13 @@ export default async function AdminMattersPage({
                             {m.title}
                           </Link>
                           <p className="mt-0.5 text-xs text-ink-muted">
-                            {[m.display_number, m.responsible_name].filter(Boolean).join(" · ")}
+                            {[
+                              m.display_number,
+                              m.client_name ? t("client", { name: m.client_name }) : null,
+                              m.responsible_name,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </p>
                           {col.kind === "other" && m.currentStep ? (
                             <p className="mt-1 text-xs text-marine">
@@ -379,6 +385,7 @@ export default async function AdminMattersPage({
                       <p className="text-xs text-ink-muted">
                         {[
                           m.display_number,
+                          m.client_name ? t("client", { name: m.client_name }) : null,
                           type ? pick(locale, type.name_fr, type.name_en) : null,
                           m.responsible_name,
                         ]

@@ -77,6 +77,12 @@ values
    'on_hold', 30, 'a0000000-0000-4000-8000-0000000000b1', 'Me Wilson Saintelmy',
    (now() - interval '40 days')::date, null, true, now() - interval '5 minutes');
 
+-- Nom du client tel que Clio le donnerait (fictif).
+update public.matters set client_name = 'John Doe'
+ where id in ('c0000000-0000-4000-8000-000000000142', 'c0000000-0000-4000-8000-000000000115');
+update public.matters set client_name = 'QVYON Technologies (fictif)'
+ where id = 'c0000000-0000-4000-8000-000000000098';
+
 insert into public.matter_team (matter_id, user_id, role)
 select m.id, 'a0000000-0000-4000-8000-0000000000b1', 'responsible' from public.matters m where m.is_mock;
 
