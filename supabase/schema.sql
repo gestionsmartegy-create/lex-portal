@@ -166,6 +166,7 @@ create table public.matters (
   progress_percent      smallint check (progress_percent between 0 and 100),
   responsible_staff_id  uuid references public.profiles(id) on delete set null,
   responsible_name      text,                    -- dénormalisé depuis Clio (« Me Wilson Saintelmy »)
+  client_name           text,                    -- dénormalisé depuis Clio (nom du client du dossier)
   opened_at             date,
   closed_at             date,
   is_mock               boolean not null default false,

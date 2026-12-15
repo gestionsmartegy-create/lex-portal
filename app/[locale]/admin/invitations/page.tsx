@@ -50,7 +50,7 @@ export default async function InvitationsPage({
   const [{ data: matters }, invitations, t] = await Promise.all([
     supabase
       .from("matters")
-      .select("id, display_number, title")
+      .select("id, display_number, title, client_name")
       .neq("status", "closed")
       .order("display_number"),
     listInvitations(),
@@ -86,9 +86,13 @@ export default async function InvitationsPage({
               {invitations.map((inv) => {
                 const status = inv.displayStatus;
                 const matterNumbers = (inv.client_invitation_matters ?? [])
-                  .map(
-                    (m) => (m.matters as unknown as { display_number: string | null } | null)?.display_number,
-                  )
+                  .map((m) => {
+                    const mt = m.matters as unknown as {
+                      display_number: string | null;
+                      client_name: string | null;
+                    } | null;
+                    return [mt?.client_name, mt?.display_number].filter(Boolean).join(" — ");
+                  })
                   .filter(Boolean)
                   .join(", ");
                 return (

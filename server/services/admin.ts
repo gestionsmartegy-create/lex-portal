@@ -98,7 +98,7 @@ export async function listInvitations() {
   const { data } = await supabase
     .from("client_invitations")
     .select(
-      "id, email, first_name, last_name, preferred_language, status, expires_at, created_at, accepted_at, client_invitation_matters(matter_id, access_level, matters(display_number))",
+      "id, email, first_name, last_name, preferred_language, status, expires_at, created_at, accepted_at, client_invitation_matters(matter_id, access_level, matters(display_number, client_name))",
     )
     .order("created_at", { ascending: false })
     .limit(100);

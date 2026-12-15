@@ -26,6 +26,7 @@ export function mapMatter(m: ClioMatter, isMock: boolean) {
     practice_area: m.practice_area?.name ?? null,
     status: (m.status && MATTER_STATUS[m.status]) || "open",
     responsible_name: m.responsible_attorney?.name ?? null,
+    client_name: m.client?.name?.trim() || null,
     opened_at: m.open_date ?? null,
     closed_at: m.close_date ?? null,
     is_mock: isMock,

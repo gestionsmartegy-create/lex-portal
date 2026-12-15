@@ -205,6 +205,12 @@ describe("correspondance Clio → portail", () => {
       clio_matter_id: "1",
     });
   });
+
+  it("nom du client : copié depuis Clio, vide s'il est absent, masqué ou blanc", () => {
+    expect(mapMatter({ id: 1, client: { id: 9, name: "  Jane Doe " } }, false).client_name).toBe("Jane Doe");
+    expect(mapMatter({ id: 1 }, false).client_name).toBeNull();
+    expect(mapMatter({ id: 1, client: { id: 9, name: "   " } }, false).client_name).toBeNull();
+  });
 });
 
 describe("état OAuth (CSRF)", () => {

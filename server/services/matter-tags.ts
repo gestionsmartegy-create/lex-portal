@@ -150,6 +150,7 @@ export type PortfolioRow = {
   matter_type_id: string | null;
   office_id: string | null;
   responsible_name: string | null;
+  client_name: string | null;
   is_mock: boolean;
   tagIds: string[];
   teamIds: string[];
@@ -177,7 +178,7 @@ export async function listPortfolio(
   let query = supabase
     .from("matters")
     .select(
-      "id, display_number, title, status, progress_percent, matter_type_id, office_id, responsible_name, is_mock, updated_at",
+      "id, display_number, title, status, progress_percent, matter_type_id, office_id, responsible_name, client_name, is_mock, updated_at",
     )
     // Les plus anciens d'abord pour chercher les dossiers inactifs (sinon, les plus récents).
     .order("updated_at", { ascending: Boolean(opts.oldestFirst) })
@@ -192,7 +193,10 @@ export async function listPortfolio(
   if (filters.q) {
     const q = filters.q.toLowerCase();
     rows = rows.filter(
-      (m) => m.title.toLowerCase().includes(q) || (m.display_number ?? "").toLowerCase().includes(q),
+      (m) =>
+        m.title.toLowerCase().includes(q) ||
+        (m.display_number ?? "").toLowerCase().includes(q) ||
+        (m.client_name ?? "").toLowerCase().includes(q),
     );
   }
   const ids = rows.map((m) => m.id);
@@ -229,6 +233,7 @@ export async function listPortfolio(
       matter_type_id: m.matter_type_id,
       office_id: m.office_id,
       responsible_name: m.responsible_name,
+      client_name: m.client_name,
       is_mock: m.is_mock,
       tagIds: by(links, m.id).map((l) => l.tag_id),
       teamIds: by(team, m.id).map((t) => t.user_id),
