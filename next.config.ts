@@ -21,6 +21,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone", // neutre vis-à-vis de l'hébergeur (Vercel ou Azure, non tranché)
   poweredByHeader: false,
+  serverExternalPackages: ["pdfkit"],
   reactStrictMode: true,
   async headers() {
     return [
