@@ -21,6 +21,10 @@ const schema = z
     SMTP_URL: z.string().min(1).optional(),
     EMAIL_FROM: z.string().min(3).default("Lex Canada Law <no-reply@lexcanadalaw.test>"),
     CRON_SECRET: z.string().min(32).optional(),
+    // Formulaire du site lexcanadalaw.com relayé par le portail (ADR 0047) : secret partagé avec le
+    // projet du site, et destinataire (par défaut info@lexcanadalaw.com).
+    SITE_CONTACT_SECRET: z.string().min(32).optional(),
+    SITE_CONTACT_TO: z.email().optional(),
     INTEGRATION_MODE_CLIO: integrationMode,
     // Dépôt de documents dans Clio (ADR 0038) : simulateur tant que le cabinet n'a pas donné son accord,
     // même si la connexion Clio est réelle.
