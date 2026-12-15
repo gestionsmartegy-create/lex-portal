@@ -91,6 +91,8 @@ Le compte est créé avec le rôle `firm_admin`. Il devient utilisable à votre 
 | `APP_BASE_URL` | `https://<domaine-preprod>` |
 | `CRON_SECRET` | 32 caractères aléatoires, générés par votre gestionnaire de mots de passe. **Sensitive.** |
 | `SMTP_URL`, `EMAIL_FROM` | Étape 3 |
+| `SITE_CONTACT_SECRET` | Formulaire du site lexcanadalaw.com (ADR 0047) : au moins 32 caractères aléatoires, **le même** dans le projet Vercel du site. **Sensitive.** |
+| `SITE_CONTACT_TO` | Facultatif : destinataire des messages du site (par défaut `info@lexcanadalaw.com`) |
 | `NEXT_PUBLIC_STAFF_SSO_ENABLED` | `false` pour l'instant (`true` à l'étape 4) |
 | `INTEGRATION_MODE_*` | `mock` partout (Clio passe à `live` à l'étape 5) |
 | `TRUSTED_PROXY_HOPS` | `1` |

@@ -252,6 +252,25 @@
         "body": "Your document No. {number} could not be accepted.",
         "cta": "Upload again"
       }
+    },
+    "siteContact": {
+      "subject": "[Site] {subject}",
+      "defaultSubject": "Contact request",
+      "intro": "New message received through the contact form on lexcanadalaw.com.",
+      "reply": "To answer, use “Reply”: your message goes straight to the visitor.",
+      "fields": {
+        "subject": "Subject",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "email": "Email",
+        "phone": "Phone",
+        "company": "Company",
+        "profile": "Profile",
+        "practice": "Practice area",
+        "urgency": "Urgency",
+        "language": "Language",
+        "message": "Message"
+      }
     }
   },
   "portal": {
