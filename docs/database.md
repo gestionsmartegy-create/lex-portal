@@ -88,6 +88,7 @@ erDiagram
     smallint progress_percent "0-100"
     uuid responsible_staff_id FK
     text responsible_name
+    text client_name "dénormalisé depuis Clio"
     boolean is_mock
     timestamptz last_synced_at
     timestamptz purged_at

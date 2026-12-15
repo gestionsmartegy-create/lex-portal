@@ -655,7 +655,8 @@
       "read": "Lecture seule",
       "readWrite": "Lecture et écriture (messages, dépôts)",
       "submit": "Envoyer l'invitation",
-      "sent": "Invitation envoyée."
+      "sent": "Invitation envoyée.",
+      "client": "Client : {name}"
     },
     "staff": {
       "title": "Ajouter un membre du personnel",
@@ -827,7 +828,7 @@
       "open": "Ouvrir le dossier",
       "openNew": "Mettre en place un dossier",
       "filters": {
-        "q": "Recherche (titre ou numéro)",
+        "q": "Recherche (titre, numéro ou client)",
         "tag": "Étiquette",
         "type": "Type de dossier",
         "lawyer": "Avocat",
@@ -875,7 +876,8 @@
         "viewInvalid": "Veuillez donner un nom à la vue.",
         "viewFailed": "La vue n'a pas pu être enregistrée.",
         "viewRemoveFailed": "La vue n'a pas pu être retirée."
-      }
+      },
+      "client": "Client : {name}"
     },
     "audit": {
       "title": "Journal d'audit",

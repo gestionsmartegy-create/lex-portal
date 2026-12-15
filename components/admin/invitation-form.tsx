@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { Field, FormAlert, SubmitButton } from "@/components/auth/form-parts";
 import type { FormAction } from "@/components/auth/types";
 
-type MatterOption = { id: string; display_number: string | null; title: string };
+type MatterOption = { id: string; display_number: string | null; title: string; client_name: string | null };
 
 /** Formulaire minimal d'invitation (l'écran complet arrive en J5). */
 export function InvitationForm({
@@ -87,8 +87,15 @@ export function InvitationForm({
               defaultChecked={defaults?.matterId === m.id}
               className="size-4 accent-marine"
             />
-            <span className="font-medium text-marine">{m.display_number}</span>
-            <span className="text-ink-muted">{m.title}</span>
+            <span className="shrink-0 font-medium whitespace-nowrap text-marine">{m.display_number}</span>
+            <span className="min-w-0">
+              <span className="block text-ink-muted">{m.title}</span>
+              {m.client_name ? (
+                <span className="block text-xs font-medium text-marine">
+                  {t("invitations.client", { name: m.client_name })}
+                </span>
+              ) : null}
+            </span>
           </label>
         ))}
       </fieldset>

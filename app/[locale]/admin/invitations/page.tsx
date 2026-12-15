@@ -50,7 +50,7 @@ export default async function InvitationsPage({
   const [{ data: matters }, invitations, t] = await Promise.all([
     supabase
       .from("matters")
-      .select("id, display_number, title")
+      .select("id, display_number, title, client_name")
       .neq("status", "closed")
       .order("display_number"),
     listInvitations(),
@@ -85,6 +85,8 @@ export default async function InvitationsPage({
             <ul className="divide-y divide-gray-100">
               {invitations.map((inv) => {
                 const status = inv.displayStatus;
+                // Nom saisi à l'invitation, affiché au-dessus de l'adresse pour retrouver le client.
+                const invitee = [inv.first_name, inv.last_name].filter(Boolean).join(" ").trim();
                 const matterNumbers = (inv.client_invitation_matters ?? [])
                   .map(
                     (m) => (m.matters as unknown as { display_number: string | null } | null)?.display_number,
@@ -94,7 +96,16 @@ export default async function InvitationsPage({
                 return (
                   <li key={inv.id} className="flex flex-wrap items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-marine">{inv.email}</p>
+                      {invitee ? <p className="truncate text-sm font-medium text-marine">{invitee}</p> : null}
+                      <p
+                        className={
+                          invitee
+                            ? "truncate text-xs text-ink-muted"
+                            : "truncate text-sm font-medium text-marine"
+                        }
+                      >
+                        {inv.email}
+                      </p>
                       <p className="text-xs text-ink-muted">
                         {[
                           matterNumbers,

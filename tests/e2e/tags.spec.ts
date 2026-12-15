@@ -32,7 +32,7 @@ test("étiquettes : posées sur un dossier, filtre du portefeuille, seule l'éti
 
     await page.goto("/en/admin/matters");
     await page.getByLabel("Tag", { exact: true }).selectOption({ label: "Urgent" });
-    await page.getByLabel("Search (title or number)").fill(number);
+    await page.getByLabel("Search (title, number or client)").fill(number);
     await page.getByRole("button", { name: "Filter" }).click();
     await expect(page.getByText("Dossier e2e (étiquettes)")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("1 matter", { exact: true })).toBeVisible();
