@@ -132,21 +132,31 @@ describe("confirmation de réception", () => {
 });
 
 describe("nom de la personne qui a déposé (e-mail au cabinet)", () => {
-  it("sans nom au profil : « A client » ; caractères de contrôle et balises neutralisés", async () => {
+  it("sans nom au profil : « A client »", async () => {
     tables.profiles![0] = person("client-1", "client", { first_name: null, last_name: null });
     await notifyUploadReceived("up-1");
     expect(sent.find((m) => m.to === "lawyer-1@example.com")!.text).toContain("A client uploaded a document");
-    sent.length = 0;
-    tables.profiles![0] = person("client-1", "client", {
-      first_name: "Eve\r\nBcc: x@evil.test",
-      last_name: "<b>Roy</b>",
-    });
+  });
+
+  it("accents, apostrophes et traits d'union gardés ; échappés dans le HTML", async () => {
+    tables.profiles![0] = person("client-1", "client", { first_name: "Zoë", last_name: "O'Brien-Lévesque" });
     await notifyUploadReceived("up-1");
     const lawyer = sent.find((m) => m.to === "lawyer-1@example.com")!;
-    expect(lawyer.text).toContain("Eve Bcc: x@evil.test <b>Roy</b> uploaded");
-    expect(lawyer.text).not.toMatch(/\r|\nBcc/);
-    expect(lawyer.html).toContain("&lt;b&gt;Roy&lt;/b&gt;");
-    expect(lawyer.html).not.toContain("<b>Roy");
+    expect(lawyer.text).toContain("Zoë O'Brien-Lévesque uploaded");
+    expect(lawyer.html).toContain("O&#39;Brien-Lévesque");
+  });
+
+  it.each([
+    ["adresse web", "Visitez", "https://evil.test"],
+    ["retour à la ligne", "Eve\r\nBcc: x@evil.test", "Roy"],
+    ["balise HTML", "Eve", "<b>Roy</b>"],
+    ["chiffres", "Eve", "Roy 2"],
+  ])("nom hors format (%s) : « A client », rien du texte saisi", async (_cas, first, last) => {
+    tables.profiles![0] = person("client-1", "client", { first_name: first, last_name: last });
+    await notifyUploadReceived("up-1");
+    const lawyer = sent.find((m) => m.to === "lawyer-1@example.com")!;
+    expect(lawyer.text).toContain("A client uploaded a document");
+    expect(`${lawyer.text} ${lawyer.html}`).not.toMatch(/evil|Roy|Visitez/);
   });
 });
 

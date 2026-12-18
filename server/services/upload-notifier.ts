@@ -1,6 +1,7 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { createSupabaseServiceClient } from "@/server/db/service-client";
+import { isPersonName } from "@/lib/person-name";
 import { serverEnv } from "@/server/env";
 import { getEmailSender } from "@/server/providers/notifications";
 import {
@@ -145,8 +146,8 @@ async function notifyClient(
 
 /**
  * Nom de la personne qui a déposé, pour l'e-mail au cabinet seulement (décision du responsable du
- * 2026-12-17, ADR 0046). Prénom et nom du profil, sans caractères de contrôle, 120 caractères au plus ;
- * null si le profil n'a pas de nom (l'e-mail dit alors « Un client »).
+ * 2026-12-17, ADR 0046). Prénom et nom du profil, lettres seulement (lib/person-name.ts), 120 caractères
+ * au plus ; null si le profil n'a pas de nom ou un nom hors format (l'e-mail dit alors « Un client »).
  */
 export async function uploaderDisplayName(
   admin: ReturnType<typeof createSupabaseServiceClient>,
@@ -164,7 +165,10 @@ export async function uploaderDisplayName(
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120);
-  return name || null;
+  // Nom hors du format permis (modifié directement par l'API, ou antérieur à la règle) : « Un client ».
+  return name && [data?.first_name, data?.last_name].every((part) => !part || isPersonName(part.trim()))
+    ? name
+    : null;
 }
 
 /**

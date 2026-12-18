@@ -536,6 +536,7 @@
       "signOutAll": "Sign out of all devices",
       "errors": {
         "INVALID": "Please check the form.",
+        "INVALID_NAME": "First and last names can only contain letters, spaces, hyphens, apostrophes and periods.",
         "FAILED": "The changes could not be saved."
       }
     },

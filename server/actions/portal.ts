@@ -4,6 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { PERSON_NAME_PATTERN } from "@/lib/person-name";
 import { getUser, requireClientSession } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/db/server-client";
 import { hitRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
@@ -138,9 +139,11 @@ export async function confirmUploadAction(input: {
   return { ok: true, number: result.number };
 }
 
+const personName = z.string().trim().min(1).max(100).regex(PERSON_NAME_PATTERN, "INVALID_NAME");
+
 const profileSchema = z.object({
-  firstName: z.string().trim().min(1).max(100),
-  lastName: z.string().trim().min(1).max(100),
+  firstName: personName,
+  lastName: personName,
   phone: z
     .string()
     .trim()
@@ -155,7 +158,10 @@ const profileSchema = z.object({
 /** Profil : seules les colonnes ouvertes à l'utilisateur (GRANT + RLS profiles_update_self). */
 export async function updateProfileAction(_prev: unknown, formData: FormData): Promise<PortalActionState> {
   const parsed = profileSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) return { error: "INVALID" };
+  if (!parsed.success)
+    return {
+      error: parsed.error.issues.some((i) => i.message === "INVALID_NAME") ? "INVALID_NAME" : "INVALID",
+    };
   const { user } = await requireClientSession(parsed.data.locale);
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase

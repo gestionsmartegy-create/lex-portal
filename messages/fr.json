@@ -536,6 +536,7 @@
       "signOutAll": "Me déconnecter de tous les appareils",
       "errors": {
         "INVALID": "Veuillez vérifier le formulaire.",
+        "INVALID_NAME": "Le prénom et le nom ne peuvent contenir que des lettres, des espaces, des traits d'union, des apostrophes et des points.",
         "FAILED": "Les modifications n'ont pas pu être enregistrées."
       }
     },
