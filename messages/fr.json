@@ -245,6 +245,7 @@
       "receivedStaff": {
         "subject": "Nouveau document déposé par un client — n° {number}",
         "body": "Un client a déposé un document dans le portail. Il est maintenant dans le dossier Clio, sous le numéro de confirmation {number}. Pour votre confidentialité, les détails ne sont disponibles que dans le portail et dans Clio.",
+        "bodyNamed": "{name} a déposé un document dans le portail. Il est maintenant dans le dossier Clio, sous le numéro de confirmation {number}. Pour votre confidentialité, les autres détails ne sont disponibles que dans le portail et dans Clio.",
         "cta": "Ouvrir le dossier"
       },
       "rejected": {

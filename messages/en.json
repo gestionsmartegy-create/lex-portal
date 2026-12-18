@@ -245,6 +245,7 @@
       "receivedStaff": {
         "subject": "New document uploaded by a client — No. {number}",
         "body": "A client uploaded a document in the portal. It is now in the Clio matter, under confirmation number {number}. For confidentiality, details are only available in the portal and in Clio.",
+        "bodyNamed": "{name} uploaded a document in the portal. It is now in the Clio matter, under confirmation number {number}. For confidentiality, other details are only available in the portal and in Clio.",
         "cta": "Open the matter"
       },
       "rejected": {

@@ -158,11 +158,16 @@ export async function uploadEmail(params: {
   number: string;
   kind: UploadEmailKind;
   reason?: UploadRejectReason;
+  /** Cabinet seulement : nom de la personne qui a déposé. */
+  uploaderName?: string | null;
 }): Promise<OutgoingEmail> {
   const t = await getTranslations({ locale: params.locale, namespace: `emails.upload.${params.kind}` });
   const tr = await getTranslations({ locale: params.locale, namespace: "emails.upload" });
   const greeting = params.firstName ? tr("greetingName", { name: params.firstName }) : tr("greeting");
-  const body = t("body", { number: params.number });
+  const body =
+    params.kind === "receivedStaff" && params.uploaderName
+      ? t("bodyNamed", { number: params.number, name: params.uploaderName })
+      : t("body", { number: params.number });
   const extra =
     params.kind === "rejected" ? [tr(`reasons.${params.reason ?? "TYPE_NOT_ALLOWED"}`), tr("accepted")] : [];
   const lines = [

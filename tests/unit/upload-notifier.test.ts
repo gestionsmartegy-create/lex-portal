@@ -4,6 +4,7 @@ import en from "@/messages/en.json";
 
 // Avis de dépôt (ADR 0046) : confirmation à la cliente et à l'avocat responsable, refus avec la raison.
 // Les e-mails ne donnent que le numéro de confirmation : jamais le nom du fichier ni le dossier.
+// Celui du cabinet donne aussi le nom de la personne qui a déposé (décision du 2026-12-17).
 type Dict = Record<string, unknown>;
 vi.mock("next-intl/server", () => ({
   getTranslations: async ({ locale, namespace }: { locale: "fr" | "en"; namespace: string }) => {
@@ -76,7 +77,7 @@ beforeEach(() => {
       { matter_id: "m-1", user_id: "assistant-1", role: "assistant" },
     ],
     profiles: [
-      person("client-1", "client"),
+      person("client-1", "client", { first_name: "Camille", last_name: "Tremblay" }),
       person("lawyer-1", "staff", { preferred_language: "en" }),
       person("assistant-1", "staff"),
       person("admin-1", "firm_admin"),
@@ -96,6 +97,10 @@ describe("confirmation de réception", () => {
     const lawyer = sent.find((m) => m.to === "lawyer-1@example.com")!;
     expect(lawyer.subject).toBe("New document uploaded by a client — No. DEP-2026-000042");
     expect(lawyer.text).toContain("/en/admin/matters/m-1");
+    expect(lawyer.text).toContain("Camille Tremblay uploaded a document in the portal.");
+    expect(lawyer.html).toContain("Camille Tremblay uploaded");
+    expect(lawyer.subject).not.toContain("Tremblay");
+    expect(`${client.subject} ${client.text}`).not.toContain("Tremblay");
     for (const m of sent) expect(`${m.subject} ${m.text} ${m.html}`).not.toMatch(/passeport|\.pdf/i);
     expect(inserted).toEqual([
       expect.objectContaining({ table: "notifications", user_id: "client-1", type: "document_received" }),
@@ -123,6 +128,25 @@ describe("confirmation de réception", () => {
     await notifyUploadReceived("up-1");
     expect(inserted).toHaveLength(0);
     expect(sent.map((m) => m.to)).toEqual(["lawyer-1@example.com"]);
+  });
+});
+
+describe("nom de la personne qui a déposé (e-mail au cabinet)", () => {
+  it("sans nom au profil : « A client » ; caractères de contrôle et balises neutralisés", async () => {
+    tables.profiles![0] = person("client-1", "client", { first_name: null, last_name: null });
+    await notifyUploadReceived("up-1");
+    expect(sent.find((m) => m.to === "lawyer-1@example.com")!.text).toContain("A client uploaded a document");
+    sent.length = 0;
+    tables.profiles![0] = person("client-1", "client", {
+      first_name: "Eve\r\nBcc: x@evil.test",
+      last_name: "<b>Roy</b>",
+    });
+    await notifyUploadReceived("up-1");
+    const lawyer = sent.find((m) => m.to === "lawyer-1@example.com")!;
+    expect(lawyer.text).toContain("Eve Bcc: x@evil.test <b>Roy</b> uploaded");
+    expect(lawyer.text).not.toMatch(/\r|\nBcc/);
+    expect(lawyer.html).toContain("&lt;b&gt;Roy&lt;/b&gt;");
+    expect(lawyer.html).not.toContain("<b>Roy");
   });
 });
 
