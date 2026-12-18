@@ -1,6 +1,7 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { createSupabaseServiceClient } from "@/server/db/service-client";
+import { isPersonName } from "@/lib/person-name";
 import { serverEnv } from "@/server/env";
 import { getEmailSender } from "@/server/providers/notifications";
 import {
@@ -15,7 +16,7 @@ import { hitRateLimit, RATE_LIMITS } from "@/server/security/rate-limit";
  * été refusé ; l'avocat responsable du dossier est prévenu d'un nouveau document. service_role :
  * lecture des destinataires et création des notifications (usage permis : notifications, AGENTS.md §6),
  * appelé seulement après un résultat enregistré par le traitement. Les e-mails ne donnent que le numéro
- * de confirmation et un lien. Un échec d'avis n'annule jamais le dépôt : il est journalisé, identifiants
+ * de confirmation et un lien ; celui du cabinet donne aussi le nom de la personne qui a déposé. Un échec d'avis n'annule jamais le dépôt : il est journalisé, identifiants
  * seulement.
  */
 type Person = {
@@ -59,6 +60,7 @@ async function sendUploadEmail(
     kind: UploadEmailKind;
     path: string;
     reason?: UploadRejectReason;
+    uploaderName?: string | null;
   },
 ) {
   // Une seule fois par dépôt et par destinataire (règle existante : 1 e-mail par clé / 15 min).
@@ -79,6 +81,7 @@ async function sendUploadEmail(
       number: input.number,
       kind: input.kind,
       reason: input.reason,
+      uploaderName: input.uploaderName,
     }),
   );
 }
@@ -142,6 +145,33 @@ async function notifyClient(
 }
 
 /**
+ * Nom de la personne qui a déposé, pour l'e-mail au cabinet seulement (décision du responsable du
+ * 2026-12-17, ADR 0046). Prénom et nom du profil, lettres seulement (lib/person-name.ts), 120 caractères
+ * au plus ; null si le profil n'a pas de nom ou un nom hors format (l'e-mail dit alors « Un client »).
+ */
+export async function uploaderDisplayName(
+  admin: ReturnType<typeof createSupabaseServiceClient>,
+  userId: string,
+) {
+  const { data } = await admin
+    .from("profiles")
+    .select("first_name, last_name")
+    .eq("id", userId)
+    .maybeSingle();
+  const name = [data?.first_name, data?.last_name]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  // Nom hors du format permis (modifié directement par l'API, ou antérieur à la règle) : « Un client ».
+  return name && [data?.first_name, data?.last_name].every((part) => !part || isPersonName(part.trim()))
+    ? name
+    : null;
+}
+
+/**
  * Avocat(s) à prévenir : le responsable du dossier ; sans responsable, l'équipe ; sans équipe,
  * les administrateurs du cabinet. Personnel actif seulement.
  */
@@ -172,6 +202,7 @@ export async function notifyUploadReceived(uploadId: string) {
     const { admin, upload } = await loadUpload(uploadId);
     if (!upload) return;
     await notifyClient(admin, upload, "received");
+    const uploaderName = await uploaderDisplayName(admin, upload.uploaded_by);
     for (const { person, emailOn } of await staffRecipients(admin, upload.matter_id)) {
       if (!emailOn) continue;
       // Au plus un e-mail de dépôt par avocat toutes les 15 min, quel que soit le nombre de dépôts :
@@ -183,6 +214,7 @@ export async function notifyUploadReceived(uploadId: string) {
         number: upload.confirmation_number,
         kind: "receivedStaff",
         path: `/admin/matters/${upload.matter_id}`,
+        uploaderName,
       });
     }
   } catch {
