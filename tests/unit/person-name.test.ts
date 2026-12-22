@@ -14,6 +14,7 @@ describe("isPersonName", () => {
     "Jr.",
     "Nguyễn",
     "Ōtani",
+    "Nguyê\u0303n",
     "محمد",
   ])("accepte %s", (name) => expect(isPersonName(name)).toBe(true));
   it.each([
@@ -29,5 +30,10 @@ describe("isPersonName", () => {
     "<b>",
     "Eve\nBcc",
     "Camille!",
+    "Z" + "\u0301".repeat(4),
+    "Eve\u3164",
+    "\u3164",
+    "Eve\u034F",
+    "Eve\uFE0F",
   ])("refuse %j", (name) => expect(isPersonName(name)).toBe(false));
 });

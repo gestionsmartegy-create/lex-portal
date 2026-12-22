@@ -11,7 +11,11 @@ import { ClioError } from "@/server/providers/clio/gateway";
 import { assertMatterAccess, canWriteMatter } from "@/server/services/access-control";
 import { listMatters } from "@/server/services/matter";
 import { assertStaffMatterAccess } from "@/server/services/matter-tracking";
-import { notifyUploadReceived, notifyUploadRejected } from "@/server/services/upload-notifier";
+import {
+  notifyUploadFailed,
+  notifyUploadReceived,
+  notifyUploadRejected,
+} from "@/server/services/upload-notifier";
 import type { ClientUploadView, StaffClientUpload } from "@/types/portal";
 
 /**
@@ -173,22 +177,16 @@ export function processClientUploadsInBackground() {
 /**
  * Transmission à Clio. Simulateur (accord du cabinet absent, poste local, serveur de test) : rien
  * n'est réservé ni marqué « transmis » (AGENTS.md §2.7) ; les dépôts restent « en attente ».
+ *
+ * Un dépôt à la fois, fichier lu morceau par morceau (3 Mo au plus par requête) : un gros fichier
+ * ne dépasse plus la limite de 8 s de la base et ne bloque plus la file (incident du 2026-12-22).
+ * Chaque échec consomme un essai du dépôt concerné ; au cinquième, il passe « non transmis » et la
+ * cliente comme l'avocat sont prévenus.
  */
 export async function pushPendingClientUploads(limit = 2) {
   const gateway = getClioDocumentsGateway();
   if (gateway.isMock) return { done: 0, rejected: 0, failed: 0, mock: true };
   const admin = createSupabaseServiceClient();
-  const { data, error } = await admin.rpc("client_upload_claim", { p_limit: limit });
-  if (error) {
-    console.error(JSON.stringify({ event: "client_upload_claim_failed", code: error.code }));
-    return { done: 0, rejected: 0, failed: 0, mock: false };
-  }
-  // Numéros de confirmation des dépôts réservés (pour le nom dans Clio).
-  const ids = (data ?? []).map((u) => u.id);
-  const { data: meta } = ids.length
-    ? await admin.from("client_uploads").select("id, confirmation_number").in("id", ids)
-    : { data: [] as { id: string; confirmation_number: string }[] };
-  const numberOf = new Map((meta ?? []).map((m) => [m.id, m.confirmation_number]));
   const scanner = getMalwareScanner();
   let done = 0;
   let rejected = 0;
@@ -205,9 +203,40 @@ export async function pushPendingClientUploads(limit = 2) {
       p_error: (extra.error ?? null) as unknown as string,
       p_sha256: (extra.sha256 ?? null) as unknown as string,
     });
+  // Essai manqué : un essai de moins ; au dernier, le dépôt est « non transmis » et chacun est prévenu.
+  const retry = async (id: string, code: string) => {
+    console.error(JSON.stringify({ event: "client_upload_failed", upload_id: id, code }));
+    const { error: retryError } = await report(id, "retry", { error: code });
+    failed += 1;
+    if (retryError) return;
+    const { data: row } = await admin.from("client_uploads").select("status").eq("id", id).maybeSingle();
+    if (row?.status === "failed") await notifyUploadFailed(id);
+  };
 
-  for (const u of data ?? []) {
-    const bytes = new Uint8Array(Buffer.from(u.file_base64 ?? "", "base64"));
+  for (let n = 0; n < Math.min(Math.max(limit, 1), 5); n += 1) {
+    const { data, error } = await admin.rpc("client_upload_claim", { p_limit: 1 });
+    if (error) {
+      console.error(JSON.stringify({ event: "client_upload_claim_failed", code: error.code }));
+      break;
+    }
+    const u = data?.[0];
+    if (!u) break;
+    const { data: meta } = await admin
+      .from("client_uploads")
+      .select("confirmation_number")
+      .eq("id", u.id)
+      .maybeSingle();
+    const number = meta?.confirmation_number ?? null;
+
+    // Fichier reconstitué morceau par morceau ; une lecture manquée compte comme un essai.
+    let bytes: Uint8Array;
+    try {
+      bytes = await readUploadFile(admin, u.id, u.chunk_indexes ?? []);
+    } catch {
+      await retry(u.id, "LOAD_FAILED");
+      continue;
+    }
+
     // Contrôles du fichier : un refus est définitif (le client est prévenu dans « Mes dépôts »).
     const check = detectUploadType(bytes);
     const verdict = check.ok && bytes.byteLength === Number(u.size_bytes) ? await scanner.scan(bytes) : null;
@@ -235,7 +264,7 @@ export async function pushPendingClientUploads(limit = 2) {
       // Numéro de confirmation dans le nom : l'avocat retrouve le dépôt dont le client lui parle.
       const clioName =
         (verdict === "clean" ? "" : NOT_SCANNED_PREFIX) +
-        (numberOf.has(u.id) ? `${numberOf.get(u.id)} – ` : "") +
+        (number ? `${number} – ` : "") +
         safeUploadName(u.file_name, check.type);
       const clioId = await gateway.uploadDocument({
         matterId,
@@ -268,22 +297,46 @@ export async function pushPendingClientUploads(limit = 2) {
       // Confirmation à la cliente et à l'avocat responsable, une fois le fichier dans Clio.
       if (!doneError) await notifyUploadReceived(u.id);
     } catch (e) {
-      const code =
-        e instanceof NoClioMatter ? "NO_CLIO_MATTER" : e instanceof ClioError ? e.code : "UPSTREAM";
       // Identifiants seulement (AGENTS.md §5) : jamais le nom du fichier.
-      console.error(JSON.stringify({ event: "client_upload_failed", upload_id: u.id, code }));
-      await report(u.id, "retry", { error: code });
-      failed += 1;
+      await retry(
+        u.id,
+        e instanceof NoClioMatter ? "NO_CLIO_MATTER" : e instanceof ClioError ? e.code : "UPSTREAM",
+      );
     }
   }
   return { done, rejected, failed, mock: false };
 }
 
+/** Fichier d'un dépôt réservé, lu morceau par morceau (3 Mo au plus chacun), dans l'ordre. */
+async function readUploadFile(
+  admin: ReturnType<typeof createSupabaseServiceClient>,
+  id: string,
+  indexes: number[],
+): Promise<Uint8Array> {
+  // Aucun morceau : jamais normal (la confirmation exige un fichier complet). Base pas encore à jour
+  // pendant une mise en ligne : nouvel essai plus tard, jamais un refus « fichier incomplet ».
+  if (!Array.isArray(indexes) || indexes.length === 0) throw new Error("no chunks");
+  const parts: Buffer[] = [];
+  for (const idx of indexes) {
+    const { data, error } = await admin.rpc("client_upload_chunk", { p_id: id, p_idx: idx });
+    if (error || typeof data !== "string") throw new Error("chunk");
+    parts.push(Buffer.from(data, "base64"));
+  }
+  return new Uint8Array(Buffer.concat(parts));
+}
+
 class NoClioMatter extends Error {}
 
-/** Planificateur : préparations jamais terminées (plus d'une heure), fichier effacé. */
+/**
+ * Planificateur : préparations jamais terminées (plus d'une heure), et dépôts restés en attente plus
+ * de 2 jours (« non transmis », la cliente et l'avocat sont prévenus). Fichiers effacés.
+ */
 export async function expireClientUploads() {
   const { data, error } = await createSupabaseServiceClient().rpc("client_upload_expire");
-  if (error) console.error(JSON.stringify({ event: "client_upload_expire_failed", code: error.code }));
-  return { expired: data ?? 0 };
+  if (error) {
+    console.error(JSON.stringify({ event: "client_upload_expire_failed", code: error.code }));
+    return { expired: 0 };
+  }
+  for (const row of data ?? []) if (row.outcome === "failed") await notifyUploadFailed(row.id);
+  return { expired: (data ?? []).length };
 }

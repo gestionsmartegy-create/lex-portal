@@ -252,6 +252,17 @@
         "subject": "Document not accepted — No. {number} — Lex Canada Law",
         "body": "Your document No. {number} could not be accepted.",
         "cta": "Upload again"
+      },
+      "failed": {
+        "subject": "Document not transmitted — No. {number} — Lex Canada Law",
+        "body": "Your document No. {number} could not be transmitted to the firm because of a technical problem on our side. We apologize. Please upload it again in the portal; your lawyer has been informed.",
+        "cta": "Upload again"
+      },
+      "failedStaff": {
+        "subject": "Upload not transmitted to Clio — No. {number}",
+        "body": "A client uploaded a document that could not be transmitted to Clio (confirmation number {number}). The file is no longer in the portal: the client is asked to upload it again. For confidentiality, details are only available in the portal.",
+        "bodyNamed": "{name} uploaded a document that could not be transmitted to Clio (confirmation number {number}). The file is no longer in the portal: the client is asked to upload it again. For confidentiality, other details are only available in the portal.",
+        "cta": "Open the matter"
       }
     },
     "siteContact": {
@@ -563,7 +574,8 @@
       "contractReminderTitle": "Reminder: a contract is waiting for you",
       "uploadReceivedTitle": "Document received by the firm — No. {number}",
       "uploadReceivedBody": "Your document was forwarded to your lawyer.",
-      "uploadRejectedTitle": "Document not accepted — No. {number}"
+      "uploadRejectedTitle": "Document not accepted — No. {number}",
+      "uploadFailedTitle": "Document not transmitted — No. {number}"
     },
     "search": {
       "label": "Search the portal",

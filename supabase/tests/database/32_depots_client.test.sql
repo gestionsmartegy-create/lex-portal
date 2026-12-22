@@ -1,7 +1,7 @@
 -- Dépôt de documents par le client vers Clio (ADR 0046).
 begin;
 \ir _fixture.psql
-select plan(55);
+select plan(64);
 
 -- Une demande de document pour John (client 1, dossier 1, accès read_write), par l'équipe.
 select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
@@ -44,6 +44,8 @@ select throws_ok($$ insert into public.client_uploads (matter_id, uploaded_by, f
 select throws_ok($$ update public.client_uploads set status = 'done' $$, '42501', null,
   'client : pas de changement d''état direct');
 select throws_ok($$ select * from public.client_upload_claim(5) $$, '42501', null, 'client : pas de réservation');
+select throws_ok(format('select public.client_upload_chunk(%L, 0)', current_setting('tests.up1')), '42501', null,
+  'client : ne lit pas les morceaux');
 -- Morceaux : incomplet refusé, dépassement refusé, puis complet.
 select throws_ok(format('select public.client_upload_confirm(%L)', current_setting('tests.up1')),
   '22023', null, 'fichier incomplet : confirmation refusée');
@@ -87,14 +89,18 @@ select tests.clear_authentication();
 
 -- Serveur : réservation avec le fichier reconstitué, transmission, demande reçue, journal.
 set local role service_role;
-select is((select convert_from(decode(file_base64, 'base64'), 'UTF8') from public.client_upload_claim(2)),
-  '%PDF-1', 'serveur : dépôt réservé avec le fichier');
+select is((select chunk_indexes from public.client_upload_claim(2)), '{0}'::int[],
+  'serveur : dépôt réservé, liste des morceaux (sans le fichier)');
+select is(convert_from(decode(public.client_upload_chunk(current_setting('tests.up1')::uuid, 0), 'base64'), 'UTF8'),
+  '%PDF-1', 'serveur : morceau lu à part (3 Mo au plus, sous la limite de 8 s)');
 select is((select count(*)::int from public.client_upload_claim(2)), 0, 'déjà réservé : pas de double envoi');
 select public.client_upload_result(current_setting('tests.up1')::uuid, 'done', '4242', null, repeat('a', 64));
 select is((select status || '/' || clio_document_id from public.client_uploads
             where id = current_setting('tests.up1')::uuid), 'done/4242', 'transmis à Clio');
 select is((select status::text from public.document_requests where id = 'd5000000-0000-0000-0000-0000000000a1'),
   'fulfilled', 'la demande est marquée reçue');
+select is(public.client_upload_chunk(current_setting('tests.up1')::uuid, 0), null,
+  'dépôt transmis : plus aucun morceau lisible');
 reset role;
 select is((select count(*)::int from private.client_upload_chunks
             where upload_id = current_setting('tests.up1')::uuid), 0, 'fichier effacé après transmission');
@@ -139,18 +145,37 @@ select is((select status || '/' || last_error from public.client_uploads
 select is((select count(*)::int from private.client_upload_chunks
             where upload_id = current_setting('tests.up2')::uuid), 0, 'fichier effacé après refus');
 
--- Expiration : préparation abandonnée (1 h) et dépôt jamais transmis (2 jours), fichiers effacés.
+-- Expiration : préparation abandonnée (1 h) et dépôt jamais transmis (2 jours, décision du
+-- 2026-12-22), fichiers effacés ; jamais un dépôt réservé depuis moins de 10 minutes (envoi en cours).
 update public.client_uploads set created_at = now() - interval '3 days'
  where file_name = 'gros1.pdf' or id = current_setting('tests.up4')::uuid;
 set local role service_role;
-select is(public.client_upload_expire(), 2, 'deux dépôts expirés');
+select is((select array_agg(outcome) from public.client_upload_expire()), '{expired}'::text[],
+  'réservé il y a moins de 10 min : pas expiré (envoi peut-être en cours)');
 reset role;
+update public.client_uploads set updated_at = now() - interval '1 hour'
+ where id = current_setting('tests.up4')::uuid;
+set local role service_role;
+select is((select id::text || '/' || outcome from public.client_upload_expire()),
+  current_setting('tests.up4') || '/failed', 'après 2 jours : dépôt renvoyé au serveur pour prévenir');
+reset role;
+select ok(exists (select 1 from audit.events where action = 'document.upload_failed'
+                   and resource_id = current_setting('tests.up4')), 'non transmis : journalisé');
 select is((select status from public.client_uploads where file_name = 'gros1.pdf'), 'expired',
   'préparation abandonnée : expirée');
 select is((select status || '/' || last_error from public.client_uploads
             where id = current_setting('tests.up4')::uuid), 'failed/STALE', 'jamais transmis : non transmis');
 select is((select count(*)::int from private.client_upload_chunks
             where upload_id = current_setting('tests.up4')::uuid), 0, 'fichier effacé après expiration');
+
+-- Droits : fonctions du serveur jamais appelables par l'API (incident du 2026-12-22).
+select ok(not has_function_privilege('anon', 'public.client_upload_expire()', 'execute'), 'anon : pas d''expiration');
+select ok(not has_function_privilege('authenticated', 'public.client_upload_expire()', 'execute'),
+  'authenticated : pas d''expiration');
+select ok(not has_function_privilege('anon', 'public.client_upload_chunk(uuid, int)', 'execute'),
+  'anon : pas de lecture des morceaux');
+select ok(not has_function_privilege('authenticated', 'public.client_upload_chunk(uuid, int)', 'execute'),
+  'authenticated : pas de lecture des morceaux');
 
 -- Limite : 20 préparations par heure (2 déjà faites dans l'heure : up1, up2).
 select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal2');

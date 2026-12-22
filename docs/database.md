@@ -284,7 +284,7 @@ Abréviations : **C** = client (accès actif + MFA), **S** = staff de l'équipe 
 
 > **2026-11-30 (ADR 0046, temporaire)** : les dépôts des clients vont dans **Clio Documents**, sans antivirus pour l'instant.
 > - `public.client_uploads` : un dépôt par ligne. Lecture : le déposant (accès actif) et l'équipe du dossier. Colonnes lisibles : tout sauf `clio_document_id`, `sha256`, `attempts` et `next_attempt_at`. Aucune écriture directe.
-> - Fonctions : `client_upload_create`, `client_upload_put_chunk` et `client_upload_confirm` pour le client (`read_write` et MFA, 20 par heure) ; `client_upload_claim`, `client_upload_result` et `client_upload_expire` pour `service_role`.
+> - Fonctions : `client_upload_create`, `client_upload_put_chunk` et `client_upload_confirm` pour le client (`read_write` et MFA, 20 par heure) ; `client_upload_claim` (un dépôt à la fois, liste des morceaux sans le fichier), `client_upload_chunk` (un morceau de 3 Mo au plus), `client_upload_result` et `client_upload_expire` (renvoie les dépôts expirés ou « non transmis » après 2 jours, jamais un dépôt réservé depuis moins de 10 minutes, pour prévenir) pour `service_role` (migrations `20261222120000_client_upload_queue_fix.sql` et `20261222130000_client_upload_expire_two_days.sql`).
 > - Le fichier transite par `private.client_upload_chunks`, puis il est effacé. Le bucket ci-dessous n'est pas utilisé.
 > - 2026-12-07 : `clio_file_name` (nom rangé dans Clio, sans droit de lecture API) ; fonction `staff_client_uploads(dossier)` pour l'historique du cabinet.
 > - 2026-12-04 : `confirmation_number` (`DEP-AAAA-000000`, séquence `private.client_upload_number_seq`, unique et lisible) ; 30 Mo par fichier, 60 Mo en attente par client.

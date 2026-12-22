@@ -1409,9 +1409,12 @@ isOneToOne: false
               "active_matters": number,"outstanding_balance": number,"pending_documents": number,"unread_messages": number
             }[]
                            },
+"client_upload_chunk":
+{ Args: { "p_id": string,"p_idx": number }; Returns: string
+                           },
 "client_upload_claim":
 { Args: { "p_limit"?: number }; Returns: {
-              "clio_matter_id": string,"declared_type": string,"file_base64": string,"file_name": string,"id": string,"matter_id": string,"size_bytes": number
+              "chunk_indexes": (number)[],"clio_matter_id": string,"declared_type": string,"file_name": string,"id": string,"matter_id": string,"size_bytes": number
             }[]
                            },
 "client_upload_confirm":
@@ -1421,7 +1424,9 @@ isOneToOne: false
 { Args: { "p_file_name": string,"p_matter": string,"p_request": string,"p_size": number,"p_type": string }; Returns: string
                            },
 "client_upload_expire":
-{ Args: Record<PropertyKey, never>; Returns: number
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"outcome": string
+            }[]
                            },
 "client_upload_put_chunk":
 { Args: { "p_base64": string,"p_id": string,"p_index": number }; Returns: undefined
