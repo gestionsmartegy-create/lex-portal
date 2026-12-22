@@ -329,7 +329,7 @@ class NoClioMatter extends Error {}
 
 /**
  * Planificateur : préparations jamais terminées (plus d'une heure), et dépôts restés en attente plus
- * de 7 jours (« non transmis », la cliente et l'avocat sont prévenus). Fichiers effacés.
+ * de 2 jours (« non transmis », la cliente et l'avocat sont prévenus). Fichiers effacés.
  */
 export async function expireClientUploads() {
   const { data, error } = await createSupabaseServiceClient().rpc("client_upload_expire");

@@ -145,19 +145,19 @@ select is((select status || '/' || last_error from public.client_uploads
 select is((select count(*)::int from private.client_upload_chunks
             where upload_id = current_setting('tests.up2')::uuid), 0, 'fichier effacé après refus');
 
--- Expiration : préparation abandonnée (1 h) et dépôt jamais transmis (7 jours), fichiers effacés.
--- Un dépôt en attente depuis 3 jours n'est plus effacé (incident du 2026-12-22 : il a encore ses essais).
+-- Expiration : préparation abandonnée (1 h) et dépôt jamais transmis (2 jours, décision du
+-- 2026-12-22), fichiers effacés ; jamais un dépôt réservé depuis moins de 10 minutes (envoi en cours).
 update public.client_uploads set created_at = now() - interval '3 days'
  where file_name = 'gros1.pdf' or id = current_setting('tests.up4')::uuid;
 set local role service_role;
 select is((select array_agg(outcome) from public.client_upload_expire()), '{expired}'::text[],
-  'après 3 jours : seule la préparation abandonnée expire');
+  'réservé il y a moins de 10 min : pas expiré (envoi peut-être en cours)');
 reset role;
-update public.client_uploads set created_at = now() - interval '8 days'
+update public.client_uploads set updated_at = now() - interval '1 hour'
  where id = current_setting('tests.up4')::uuid;
 set local role service_role;
 select is((select id::text || '/' || outcome from public.client_upload_expire()),
-  current_setting('tests.up4') || '/failed', 'après 7 jours : dépôt renvoyé au serveur pour prévenir');
+  current_setting('tests.up4') || '/failed', 'après 2 jours : dépôt renvoyé au serveur pour prévenir');
 reset role;
 select ok(exists (select 1 from audit.events where action = 'document.upload_failed'
                    and resource_id = current_setting('tests.up4')), 'non transmis : journalisé');
