@@ -193,6 +193,14 @@ describe("file vers Clio (incident du 2026-12-22)", () => {
     ]);
   });
 
+  it("base pas encore migrée (aucune liste de morceaux) : nouvel essai, jamais un refus", async () => {
+    queueOf(claimed({ chunk_indexes: undefined }));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await pushPendingClientUploads(1);
+    expect(outcome()).toMatchObject({ p_outcome: "retry", p_error: "LOAD_FAILED" });
+    expect(notifyUploadRejected).not.toHaveBeenCalled();
+  });
+
   it("cinquième échec : « non transmis », la cliente et l'avocat sont prévenus", async () => {
     queueOf(claimed());
     upload.mockRejectedValue(new Error("network"));

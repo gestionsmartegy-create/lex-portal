@@ -313,6 +313,9 @@ async function readUploadFile(
   id: string,
   indexes: number[],
 ): Promise<Uint8Array> {
+  // Aucun morceau : jamais normal (la confirmation exige un fichier complet). Base pas encore à jour
+  // pendant une mise en ligne : nouvel essai plus tard, jamais un refus « fichier incomplet ».
+  if (!Array.isArray(indexes) || indexes.length === 0) throw new Error("no chunks");
   const parts: Buffer[] = [];
   for (const idx of indexes) {
     const { data, error } = await admin.rpc("client_upload_chunk", { p_id: id, p_idx: idx });
