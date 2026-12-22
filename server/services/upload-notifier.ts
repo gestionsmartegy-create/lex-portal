@@ -107,7 +107,7 @@ async function clientRecipient(
 async function notifyClient(
   admin: ReturnType<typeof createSupabaseServiceClient>,
   upload: { id: string; matter_id: string; uploaded_by: string; confirmation_number: string },
-  kind: "received" | "rejected",
+  kind: "received" | "rejected" | "failed",
   reason?: UploadRejectReason,
 ) {
   const recipient = await clientRecipient(admin, upload);
@@ -122,12 +122,19 @@ async function notifyClient(
   const { error } = await admin.from("notifications").insert({
     user_id: person.id,
     type: "document_received",
-    priority: kind === "rejected" ? "urgent" : "info",
+    priority: kind === "received" ? "info" : "urgent",
     title:
       kind === "rejected"
         ? t("uploadRejectedTitle", { number: upload.confirmation_number })
-        : t("uploadReceivedTitle", { number: upload.confirmation_number }),
-    body: kind === "rejected" ? tReason(reason ?? "TYPE_NOT_ALLOWED") : t("uploadReceivedBody"),
+        : kind === "failed"
+          ? t("uploadFailedTitle", { number: upload.confirmation_number })
+          : t("uploadReceivedTitle", { number: upload.confirmation_number }),
+    body:
+      kind === "rejected"
+        ? tReason(reason ?? "TYPE_NOT_ALLOWED")
+        : kind === "failed"
+          ? tReason("failed")
+          : t("uploadReceivedBody"),
     matter_id: upload.matter_id,
     reference_type: "matter",
     reference_id: upload.matter_id,
@@ -231,6 +238,32 @@ export async function notifyUploadRejected(uploadId: string, code: string) {
       ? (code as UploadRejectReason)
       : "TYPE_NOT_ALLOWED";
     await notifyClient(admin, upload, "rejected", reason);
+  } catch {
+    console.error(JSON.stringify({ event: "upload_notify_failed", upload_id: uploadId }));
+  }
+}
+
+/**
+ * Dépôt « non transmis » (essais épuisés ou attente trop longue, incident du 2026-12-22) : le fichier
+ * n'est plus dans le portail. La cliente est invitée à le déposer de nouveau ; l'avocat responsable
+ * (sinon l'équipe, sinon les administrateurs) est prévenu, pour que personne ne l'ignore.
+ */
+export async function notifyUploadFailed(uploadId: string) {
+  try {
+    const { admin, upload } = await loadUpload(uploadId);
+    if (!upload) return;
+    await notifyClient(admin, upload, "failed");
+    const uploaderName = await uploaderDisplayName(admin, upload.uploaded_by);
+    for (const { person, emailOn } of await staffRecipients(admin, upload.matter_id)) {
+      if (!emailOn) continue;
+      await sendUploadEmail(person, {
+        uploadId: upload.id,
+        number: upload.confirmation_number,
+        kind: "failedStaff",
+        path: `/admin/matters/${upload.matter_id}?tab=documents`,
+        uploaderName,
+      });
+    }
   } catch {
     console.error(JSON.stringify({ event: "upload_notify_failed", upload_id: uploadId }));
   }

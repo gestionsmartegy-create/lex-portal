@@ -252,6 +252,17 @@
         "subject": "Document non accepté — n° {number} — Lex Canada Law",
         "body": "Votre document n° {number} n'a pas pu être accepté.",
         "cta": "Déposer de nouveau"
+      },
+      "failed": {
+        "subject": "Document non transmis — n° {number} — Lex Canada Law",
+        "body": "Votre document n° {number} n'a pas pu être transmis au cabinet, à cause d'un problème technique de notre côté. Nous vous prions de nous en excuser. Déposez-le de nouveau dans le portail ; votre avocat en est informé.",
+        "cta": "Déposer de nouveau"
+      },
+      "failedStaff": {
+        "subject": "Dépôt non transmis à Clio — n° {number}",
+        "body": "Un client a déposé un document qui n'a pas pu être transmis à Clio (numéro de confirmation {number}). Le fichier n'est plus dans le portail : le client est invité à le déposer de nouveau. Pour votre confidentialité, les détails ne sont disponibles que dans le portail.",
+        "bodyNamed": "{name} a déposé un document qui n'a pas pu être transmis à Clio (numéro de confirmation {number}). Le fichier n'est plus dans le portail : le client est invité à le déposer de nouveau. Pour votre confidentialité, les autres détails ne sont disponibles que dans le portail.",
+        "cta": "Ouvrir le dossier"
       }
     },
     "siteContact": {
@@ -563,7 +574,8 @@
       "contractReminderTitle": "Rappel : un contrat vous attend",
       "uploadReceivedTitle": "Document reçu par le cabinet — n° {number}",
       "uploadReceivedBody": "Votre document a été transmis à votre avocat.",
-      "uploadRejectedTitle": "Document non accepté — n° {number}"
+      "uploadRejectedTitle": "Document non accepté — n° {number}",
+      "uploadFailedTitle": "Document non transmis — n° {number}"
     },
     "search": {
       "label": "Rechercher dans le portail",

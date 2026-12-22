@@ -147,7 +147,7 @@ export async function portalNoticeEmail(params: {
  * avec sa raison (cliente). Le numéro de confirmation seulement : ni nom de fichier, ni dossier, ni
  * nom du client (un e-mail peut être lu ou transféré hors du portail sécurisé).
  */
-export type UploadEmailKind = "received" | "receivedStaff" | "rejected";
+export type UploadEmailKind = "received" | "receivedStaff" | "rejected" | "failed" | "failedStaff";
 export type UploadRejectReason = "TYPE_NOT_ALLOWED" | "WORD_MACROS" | "SIZE_MISMATCH" | "INFECTED";
 
 export async function uploadEmail(params: {
@@ -165,7 +165,7 @@ export async function uploadEmail(params: {
   const tr = await getTranslations({ locale: params.locale, namespace: "emails.upload" });
   const greeting = params.firstName ? tr("greetingName", { name: params.firstName }) : tr("greeting");
   const body =
-    params.kind === "receivedStaff" && params.uploaderName
+    (params.kind === "receivedStaff" || params.kind === "failedStaff") && params.uploaderName
       ? t("bodyNamed", { number: params.number, name: params.uploaderName })
       : t("body", { number: params.number });
   const extra =

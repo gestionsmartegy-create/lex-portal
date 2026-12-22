@@ -52,7 +52,8 @@ function from(table: string) {
 }
 vi.mock("@/server/db/service-client", () => ({ createSupabaseServiceClient: () => ({ from }) }));
 
-const { notifyUploadReceived, notifyUploadRejected } = await import("@/server/services/upload-notifier");
+const { notifyUploadFailed, notifyUploadReceived, notifyUploadRejected } =
+  await import("@/server/services/upload-notifier");
 
 const person = (id: string, role: string, extra: Dict = {}) => ({
   id,
@@ -157,6 +158,26 @@ describe("nom de la personne qui a déposé (e-mail au cabinet)", () => {
     const lawyer = sent.find((m) => m.to === "lawyer-1@example.com")!;
     expect(lawyer.text).toContain("A client uploaded a document");
     expect(`${lawyer.text} ${lawyer.html}`).not.toMatch(/evil|Roy|Visitez/);
+  });
+});
+
+describe("non transmis (incident du 2026-12-22)", () => {
+  it("la cliente est invitée à redéposer, l'avocat responsable est prévenu ; jamais le nom du fichier", async () => {
+    await notifyUploadFailed("up-1");
+    expect(sent.map((m) => m.to).sort()).toEqual(["client-1@example.com", "lawyer-1@example.com"]);
+    const client = sent.find((m) => m.to === "client-1@example.com")!;
+    expect(client.subject).toBe("Document non transmis — n° DEP-2026-000042 — Lex Canada Law");
+    expect(client.text).toContain("Déposez-le de nouveau");
+    const lawyer = sent.find((m) => m.to === "lawyer-1@example.com")!;
+    expect(lawyer.subject).toBe("Upload not transmitted to Clio — No. DEP-2026-000042");
+    expect(lawyer.text).toContain(
+      "Camille Tremblay uploaded a document that could not be transmitted to Clio",
+    );
+    expect(lawyer.text).toContain("/en/admin/matters/m-1?tab=documents");
+    for (const m of sent) expect(`${m.subject} ${m.text} ${m.html}`).not.toMatch(/passeport|\.pdf/i);
+    expect(inserted).toEqual([
+      expect.objectContaining({ table: "notifications", user_id: "client-1", priority: "urgent" }),
+    ]);
   });
 });
 
