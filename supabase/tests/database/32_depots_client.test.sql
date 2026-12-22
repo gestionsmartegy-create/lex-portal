@@ -1,7 +1,7 @@
 -- Dépôt de documents par le client vers Clio (ADR 0046).
 begin;
 \ir _fixture.psql
-select plan(60);
+select plan(64);
 
 -- Une demande de document pour John (client 1, dossier 1, accès read_write), par l'équipe.
 select tests.authenticate_as('00000000-0000-0000-0000-00000000000b', 'aal1', 'oauth');
@@ -167,6 +167,15 @@ select is((select status || '/' || last_error from public.client_uploads
             where id = current_setting('tests.up4')::uuid), 'failed/STALE', 'jamais transmis : non transmis');
 select is((select count(*)::int from private.client_upload_chunks
             where upload_id = current_setting('tests.up4')::uuid), 0, 'fichier effacé après expiration');
+
+-- Droits : fonctions du serveur jamais appelables par l'API (incident du 2026-12-22).
+select ok(not has_function_privilege('anon', 'public.client_upload_expire()', 'execute'), 'anon : pas d''expiration');
+select ok(not has_function_privilege('authenticated', 'public.client_upload_expire()', 'execute'),
+  'authenticated : pas d''expiration');
+select ok(not has_function_privilege('anon', 'public.client_upload_chunk(uuid, int)', 'execute'),
+  'anon : pas de lecture des morceaux');
+select ok(not has_function_privilege('authenticated', 'public.client_upload_chunk(uuid, int)', 'execute'),
+  'authenticated : pas de lecture des morceaux');
 
 -- Limite : 20 préparations par heure (2 déjà faites dans l'heure : up1, up2).
 select tests.authenticate_as('00000000-0000-0000-0000-000000000001', 'aal2');
