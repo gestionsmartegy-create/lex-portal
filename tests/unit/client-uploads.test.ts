@@ -14,11 +14,14 @@ vi.mock("@/server/auth/session", () => ({ getUser: vi.fn(async () => ({ id: "u-1
 /** Lecture du numéro de confirmation : `.select().in()` (service) ou `.select().eq().maybeSingle()` (session). */
 const clioNames: unknown[] = [];
 let statusAfterReport = "pending";
+let uploadsThisHour = 0;
 const numbers = () => ({
   update: (row: unknown) => ({ eq: async () => (clioNames.push(row), { error: null }) }),
-  select: () => ({
+  select: (_cols?: string, opts?: { head?: boolean }) => ({
     in: async () => ({ data: [{ id: ID, confirmation_number: "DEP-2026-000042" }], error: null }),
     eq: () => ({
+      // Dépôts de l'heure du client (session) : pour distinguer les deux limites de la base.
+      gt: async () => ({ count: opts?.head ? uploadsThisHour : null, error: null }),
       maybeSingle: async () => ({
         data: { confirmation_number: "DEP-2026-000042", status: statusAfterReport },
         error: null,
@@ -242,8 +245,13 @@ describe("préparation et confirmation", () => {
       type: "application/pdf" as const,
       size: 10,
     };
+    // Même code de la base pour deux limites : 20 dépôts dans l'heure, ou trop en transmission.
+    uploadsThisHour = 20;
     serverRpc.mockResolvedValueOnce({ data: null, error: { code: "54000" } });
     expect(await prepareClientUpload(input)).toEqual({ ok: false, code: "RATE_LIMITED" });
+    uploadsThisHour = 2;
+    serverRpc.mockResolvedValueOnce({ data: null, error: { code: "54000" } });
+    expect(await prepareClientUpload(input)).toEqual({ ok: false, code: "IN_TRANSIT" });
     serverRpc.mockResolvedValueOnce({ data: null, error: { code: "P0002" } });
     expect(await prepareClientUpload(input)).toEqual({ ok: false, code: "NOT_FOUND" });
     serverRpc.mockResolvedValueOnce({ data: ID, error: null });

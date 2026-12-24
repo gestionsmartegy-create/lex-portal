@@ -27,7 +27,8 @@ import type { ClientUploadView, StaffClientUpload } from "@/types/portal";
  * service_role : uniquement dans pushPendingClientUploads et expireClientUploads (synchronisation,
  * usage permis, AGENTS.md §6). Aucune URL de Clio ni d'Amazon n'est transmise au navigateur.
  */
-export type UploadErrorCode = "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "INCOMPLETE" | "FAILED";
+export type UploadErrorCode =
+  "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "IN_TRANSIT" | "INCOMPLETE" | "FAILED";
 type Result<T = object> = ({ ok: true } & T) | { ok: false; code: UploadErrorCode };
 
 /** Préfixe du nom dans Clio tant qu'aucun antivirus n'analyse les fichiers (ADR 0046). */
@@ -38,6 +39,22 @@ function mapError(code: string | undefined): UploadErrorCode {
   if (code === "22023") return "INVALID";
   if (code === "54000") return "RATE_LIMITED";
   return "FAILED";
+}
+
+/**
+ * La base refuse avec le même code (54000) deux limites différentes : 20 dépôts par heure, ou trop de
+ * documents encore en transmission (60 Mo par client, 300 Mo en tout). Pour un message juste, on
+ * compte les dépôts de l'heure du client lui-même (session, RLS) : sous 20, c'est la transmission.
+ */
+async function whichLimit(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>) {
+  const user = await getUser();
+  if (!user) return "RATE_LIMITED" as const;
+  const { count, error } = await supabase
+    .from("client_uploads")
+    .select("id", { count: "exact", head: true })
+    .eq("uploaded_by", user.id)
+    .gt("created_at", new Date(Date.now() - 3_600_000).toISOString());
+  return !error && (count ?? 0) < 20 ? ("IN_TRANSIT" as const) : ("RATE_LIMITED" as const);
 }
 
 export async function prepareClientUpload(input: {
@@ -57,6 +74,7 @@ export async function prepareClientUpload(input: {
     p_type: input.type,
     p_size: input.size,
   });
+  if (error?.code === "54000") return { ok: false, code: await whichLimit(supabase) };
   if (error || !data) return { ok: false, code: mapError(error?.code) };
   return { ok: true, id: data };
 }

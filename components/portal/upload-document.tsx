@@ -12,7 +12,7 @@ const fieldClass =
   "w-full rounded-[2px] border border-gray-200 bg-white px-3 py-2 text-sm text-marine focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/40 focus-visible:outline-none";
 const labelClass = "text-[13px] font-medium text-marine";
 
-type ActionError = "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "INCOMPLETE" | "FAILED";
+type ActionError = "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "IN_TRANSIT" | "INCOMPLETE" | "FAILED";
 type PrepareAction = (input: {
   matterId: string;
   requestId: string | null;
@@ -26,8 +26,14 @@ type ConfirmAction = (input: {
   locale: string;
 }) => Promise<{ ok: true; number: string | null } | { ok: false; error: ActionError }>;
 
-type ErrorCode =
-  "TYPE_NOT_ALLOWED" | "TOO_LARGE" | "NOT_FOUND" | "INVALID" | "RATE_LIMITED" | "INCOMPLETE" | "FAILED";
+type ErrorCode = "TYPE_NOT_ALLOWED" | "TOO_LARGE" | ActionError;
+
+/** Contrôles faits dès le choix du fichier, puis de nouveau à l'envoi : taille, puis type réel. */
+async function checkFile(file: File): Promise<"TOO_LARGE" | "TYPE_NOT_ALLOWED" | null> {
+  if (file.size > MAX_UPLOAD_BYTES) return "TOO_LARGE";
+  const head = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
+  return detectUploadType(head, { partial: true }).ok ? null : "TYPE_NOT_ALLOWED";
+}
 
 /**
  * Dépôt d'un document par le client (ADR 0046). Le type réel est vérifié tout de suite dans le
@@ -66,7 +72,8 @@ export function UploadDocument({
     const file = data.get("file");
     const matterId = single?.id ?? String(data.get("matterId") ?? "");
     if (!(file instanceof File) || file.size === 0) return setError("INVALID");
-    if (file.size > MAX_UPLOAD_BYTES) return setError("TOO_LARGE");
+    const fileError = await checkFile(file);
+    if (fileError) return setError(fileError);
     const head = new Uint8Array(await file.slice(0, 64 * 1024).arrayBuffer());
     const check = detectUploadType(head, { partial: true });
     if (!check.ok) return setError("TYPE_NOT_ALLOWED");
@@ -171,6 +178,12 @@ export function UploadDocument({
               accept={UPLOAD_ACCEPT}
               disabled={busy}
               aria-describedby={`${ids}-hint`}
+              aria-invalid={error === "TOO_LARGE" || error === "TYPE_NOT_ALLOWED" ? true : undefined}
+              onChange={async (event) => {
+                // Fichier trop gros ou d'un type refusé : le client le sait tout de suite, avant l'envoi.
+                const file = event.currentTarget.files?.[0];
+                setError(file ? await checkFile(file) : null);
+              }}
               className={`${fieldClass} file:mr-3 file:rounded-[2px] file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-marine`}
             />
             <p id={`${ids}-hint`} className="text-xs text-ink-muted">
