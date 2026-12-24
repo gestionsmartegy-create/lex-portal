@@ -19,9 +19,15 @@ const numbers = () => ({
   update: (row: unknown) => ({ eq: async () => (clioNames.push(row), { error: null }) }),
   select: (_cols?: string, opts?: { head?: boolean }) => ({
     in: async () => ({ data: [{ id: ID, confirmation_number: "DEP-2026-000042" }], error: null }),
-    eq: () => ({
-      // Dépôts de l'heure du client (session) : pour distinguer les deux limites de la base.
-      gt: async () => ({ count: opts?.head ? uploadsThisHour : null, error: null }),
+    // Dépôts de l'heure du client (session, RLS) : pour distinguer les deux limites de la base.
+    gt: async () => ({ count: opts?.head ? uploadsThisHour : null, error: null }),
+    eq: (column: string) => ({
+      // `uploaded_by` n'est pas lisible par l'API (ADR 0009) : un filtre dessus échouerait en vrai.
+      ...(column === "uploaded_by"
+        ? (() => {
+            throw new Error("uploaded_by non lisible");
+          })()
+        : {}),
       maybeSingle: async () => ({
         data: { confirmation_number: "DEP-2026-000042", status: statusAfterReport },
         error: null,
