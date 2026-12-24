@@ -448,6 +448,7 @@
           "NOT_FOUND": "You cannot upload documents to this matter.",
           "INVALID": "This file cannot be sent.",
           "RATE_LIMITED": "You have sent many documents in the last hour. Please try again later.",
+          "IN_TRANSIT": "Other documents are still being transmitted to the firm. Wait a few minutes, then try again.",
           "INCOMPLETE": "The upload was interrupted. Please try again.",
           "FAILED": "The upload failed. Please try again."
         },

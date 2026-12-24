@@ -448,6 +448,7 @@
           "NOT_FOUND": "Vous ne pouvez pas déposer de document dans ce dossier.",
           "INVALID": "Ce fichier ne peut pas être envoyé.",
           "RATE_LIMITED": "Vous avez envoyé beaucoup de documents dans la dernière heure. Réessayez plus tard.",
+          "IN_TRANSIT": "D'autres documents sont encore en cours de transmission au cabinet. Attendez quelques minutes, puis réessayez.",
           "INCOMPLETE": "L'envoi a été interrompu. Réessayez.",
           "FAILED": "L'envoi a échoué. Réessayez."
         },
